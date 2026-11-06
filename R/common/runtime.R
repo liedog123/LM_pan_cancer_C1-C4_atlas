@@ -140,7 +140,7 @@ usage <- function() cat(
  "Usage: Rscript run.R --list\n",
  "       Rscript run.R --module MODULE [--stage TASK_OR_STAGE,...] [--config PATH] [--plan | --check-config]\n",
  "       Rscript run.R --task LEGACY_TASK [--steps STEP,...] [--config PATH] [--plan | --check-config]\n",
- "MODULE accepts one of the 8 configuration domains or 18 analysis names.\n",
+ "MODULE accepts a configuration domain or an analysis name.\n",
  "Copy the corresponding template outside the checkout and replace SET_ME before executing.\n",
  "--plan reads configuration only; --check-config checks filesystem metadata only.\n",
  "See docs/reproduction.md for input boundaries and prepared-input handoffs.\n",sep="")

@@ -22,12 +22,12 @@ call<-function(script,arg=character()){
 }
 for(p in list.files(root,pattern="[.]R$",full.names=TRUE,recursive=TRUE))record(paste0("parse_",sub(paste0(root,"/"),"",p,fixed=TRUE)),tryCatch({parse(p);TRUE},error=function(e)FALSE))
 reg<-read.delim(file.path(root,"config/stages.tsv"),colClasses="character",check.names=FALSE)
-record("18_analysis_modules",length(list.files(file.path(root,"R/analysis"),pattern="[.]R$"))==18L)
+record("19_analysis_modules",length(list.files(file.path(root,"R/analysis"),pattern="[.]R$"))==19L)
 record("5_common_files",length(list.files(file.path(root,"R/common"),pattern="[.]R$"))==5L)
-record("8_configuration_templates",length(list.files(file.path(root,"config"),pattern="[.]dcf$"))==8L)
-record("87_unique_stage_records",nrow(reg)==87L&&!anyDuplicated(reg$stage))
-record("86_distinct_implementations",length(unique(reg$handler))==86L)
-record("35_task_aliases",length(unique(reg$task_id))==35L)
+record("9_configuration_templates",length(list.files(file.path(root,"config"),pattern="[.]dcf$"))==9L)
+record("88_unique_stage_records",nrow(reg)==88L&&!anyDuplicated(reg$stage))
+record("87_distinct_implementations",length(unique(reg$handler))==87L)
+record("43_task_aliases",length(unique(reg$task_id))==43L)
 for(a in unique(reg$analysis)){
  env<-new.env(parent=globalenv());load_stage_code(root,a,env)
  handlers<-unique(reg$handler[reg$analysis==a])

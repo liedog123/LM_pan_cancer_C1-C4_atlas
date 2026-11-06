@@ -12,13 +12,17 @@ Rscript run.R --task ag_survival --plan
 
 Copy the appropriate `config/*.dcf` outside the checkout, complete the selected inputs and new output paths, then use `--check-config` before running. A plan does not verify data contents. See [reproduction.md](docs/reproduction.md) for input acquisition boundaries, prepared handoffs, result-to-task mapping and detailed usage.
 
+## JTM manuscript revision
+
+The [revision guide](docs/jtm_revision.md) maps the additional analyses to the reported figures and tables, with a dedicated [configuration template](config/jtm_revision.dcf). The existing statistical modules remain the route for Figs. 1–5 and 7.
+
 ## Structure
 
 - `run.R`: one entry point; stages execute in independent R processes.
-- `R/analysis/`: 18 analysis modules containing named stage functions.
+- `R/analysis/`: Baseline and JTM revision analysis modules containing named stage functions.
 - `R/common/`: five files for configuration, I/O, runtime, statistics and plotting.
-- `config/`: eight path templates and one authoritative stage registry.
-- `docs/`: reproduction guide, stage dependencies and manuscript/supplement content maps.
+- `config/`: Path templates and one authoritative stage registry.
+- `docs/`: reproduction guide, dependencies and input notes.
 - `checks/run_checks.R`: syntax, interface and synthetic dispatcher checks.
 
 | Analysis module | Configuration | Task aliases |
@@ -40,11 +44,10 @@ Copy the appropriate `config/*.dcf` outside the checkout, complete the selected 
 | `melanoma_pseudobulk` | `single_cell.dcf` | `melanoma_pseudobulk` |
 | `icb` | `icb.dcf` | `icb_three_cohort`, `liu_icb`, `gide_c1` |
 | `cd8_response` | `cd8.dcf` | `cd8_qc`, `cd8_response` |
-| `cd8_figures` | `cd8.dcf` | `cd8_figures` |
 
-The 35 task aliases and 87 execution records are retained within these modules. E1 and E3 share an implementation but remain distinct executions. Original output filenames and handoff directories are preserved. The consolidation removes repeated script/CLI/configuration files while retaining the sample-selection, covariate and testing rules needed to reproduce the reported comparisons.
+These baseline modules provide 34 task aliases and 79 execution stages. E1 and E3 share an implementation but remain distinct executions. Original output filenames and handoff directories are preserved. The consolidation removes repeated script/CLI/configuration files while retaining the sample-selection, covariate and testing rules needed to reproduce the reported comparisons.
 
-Package dependencies are listed in [software_dependencies.tsv](docs/software_dependencies.tsv). Coverage and retention reasons are in [manuscript_scope.tsv](docs/manuscript_scope.tsv), and the seven submitted supplement mappings are in [supplementary_inputs.tsv](docs/supplementary_inputs.tsv). Final manuscript panel assembly and original sequencing preprocessing are outside this prepared-input code package.
+Dependencies for the original tasks are listed in [software_dependencies.tsv](docs/software_dependencies.tsv). The repository contains the analysis code and its input requirements; reported results and panel assembly are available with the manuscript materials.
 
 ## Validation
 

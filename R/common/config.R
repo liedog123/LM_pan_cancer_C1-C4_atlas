@@ -58,3 +58,39 @@ prepare_stage <- function(cfg,context,check_only,scope) {
  assign("paths",paths,envir=.GlobalEnv)
  invisible(NULL)
 }
+
+# 检查冻结输入路径与输出边界；检查模式只读文件元信息。
+prepared_stage_paths <- function(cfg, context, directory_fields = character()) {
+    paths <- vapply(cfg, resolve_path, character(1L), base_dir = dirname(context$config))
+    output <- paths[["output_dir"]]
+    inputs <- paths[names(paths) != "output_dir"]
+    if (!all(directory_fields %in% names(inputs))) die("Unknown input directory field.")
+    files <- inputs[!names(inputs) %in% directory_fields]
+    if (any(!file_test("-f", files) | file.access(files, 4L) != 0L |
+            is.na(file.info(files)$size) | file.info(files)$size <= 0L)) {
+        die("Prepared input files must be readable and nonempty.")
+    }
+    dirs <- inputs[directory_fields]
+    if (any(!dir.exists(dirs) | file.access(dirs, 5L) != 0L)) {
+        die("Prepared input directories must be readable and searchable.")
+    }
+    protected <- c(inputs, context$config, context$root)
+    overlap <- vapply(protected, function(path) {
+        is_within(path, output) || is_within(output, path)
+    }, logical(1L))
+    if (output == "/" || output == normalizePath(path.expand("~")) || any(overlap)) {
+        die("Output must be independent of inputs, configuration and the code package.")
+    }
+    if (file.exists(output) && !dir.exists(output)) die("Output is not a directory.")
+    if (dir.exists(output) &&
+        (file.access(output, 7L) != 0L || length(list.files(output, all.files = TRUE, no.. = TRUE)))) {
+        die("Output must be writable and empty.")
+    }
+    parent <- output
+    while (!dir.exists(parent)) {
+        if (file.exists(parent)) die("Output has a non-directory ancestor.")
+        parent <- dirname(parent)
+    }
+    if (file.access(parent, 3L) != 0L) die("No writable searchable output parent.")
+    paths
+}

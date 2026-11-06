@@ -1,10 +1,12 @@
 # Reproduction guide
 
-The repository has one entry point, 18 analysis files, five common files and eight configuration templates. It starts from matching prepared inputs. The result map below identifies the retained task aliases; their implementation and required fields are registered once in [stages.tsv](../config/stages.tsv).
+The repository has one entry point, analysis modules, five common files and configuration templates. It starts from matching prepared inputs. The result map below identifies the baseline task aliases; their implementation and required fields are registered once in [stages.tsv](../config/stages.tsv).
+
+The [JTM revision guide](jtm_revision.md) lists the additional tasks, matching input versions and updated result mappings.
 
 ## Configure and select a route
 
-Use R 4.5.1 with the required packages listed per stage in [software_dependencies.tsv](software_dependencies.tsv). The listing is a static dependency map, not a lockfile; package versions should follow the Methods and the environment used for the corresponding results. No package is installed automatically.
+Use R 4.5.1 with the original task dependencies listed in [software_dependencies.tsv](software_dependencies.tsv). The JTM revision guide and its linked input notes document the added requirements. The listing is a static dependency map, not a lockfile; package versions should follow the Methods and the environment used for the corresponding results. No package is installed automatically.
 
 ```sh
 Rscript run.R --list
@@ -14,7 +16,7 @@ Rscript run.R --module pan_pseudobulk --config /path/outside/checkout/single_cel
 Rscript run.R --task single_cell_pseudobulk --steps s06,s07 --config /path/outside/checkout/single_cell.dcf --plan
 ```
 
-Replace `SET_ME` with real paths. `--plan` reads configuration structure only and accepts incomplete path templates. `--check-config` checks selected-stage filesystem metadata only, without loading study contents or creating analysis outputs. A configured invocation without either option runs the selected stages. Use `--stage task_id` or `--stage task_id.sNN` to restrict a domain; comma-separated selections run in registry order. `--module` accepts either one configuration domain or one analysis-file name. `--task` preserves the former 35 task names; `--steps` is supported with this alias. Legacy task DCF files must be migrated to the corresponding new module template, not passed unchanged.
+Replace `SET_ME` with real paths. `--plan` reads configuration structure only and accepts incomplete path templates. `--check-config` checks selected-stage filesystem metadata only, without loading study contents or creating analysis outputs. A configured invocation without either option runs the selected stages. Use `--stage task_id` or `--stage task_id.sNN` to restrict a domain; comma-separated selections run in registry order. `--module` accepts either one configuration domain or one analysis-file name. `--task selects a task alias, and --steps selects stages within that task. Legacy task DCF files must be migrated to the corresponding new module template, not passed unchanged.
 
 Every module DCF contains one `Module`/`Output-Root` header and all registered stages for that domain. Keep the stage identifiers and order. `Input-task.name` header fields provide shared paths; stage fields are exactly those in `stages.tsv`. All fields are paths except `edge_id` (`E1` or `E3`). Paths resolve relative to the DCF location. `@input/task.name` uses a header path; `@task.sNN/file` uses a preceding stage output; `@root/task/sNN/file` uses a prepared handoff beneath `Output-Root`. Paths and filenames of the original outputs remain unchanged. References never imply that an upstream analysis has already been run.
 
@@ -78,7 +80,7 @@ Definition/discovery routes and optional sensitivity routes are selectable separ
 |---|---|
 | `single_cell_states` | Reported AUCell refinement, compartment labels and sample-level voting. |
 | `single_cell_pseudobulk` | Count/model eligibility and stability evidence feed the reported programme analyses. |
-| `bassez_sensitivity` | Reported study-exclusion and marker sensitivity remains in Supplementary Fig. 10. |
+| `bassez_sensitivity` | Original study-exclusion and marker-sensitivity workflow. See the manuscript Methods for the revised Supplementary Fig. 10. |
 | `melanoma_pseudobulk` | Patient-level CD8 and other cell-type programme comparisons remain reported. |
 | `icb_three_cohort` | Outcome-blind state assignment and primary response comparisons are reported. |
 | `liu_icb` | Separate post hoc and timing sensitivity remains reported in Table 6. |
@@ -90,11 +92,10 @@ Definition/discovery routes and optional sensitivity routes are selectable separ
 |---|---|
 | `cd8_qc` | Sample metadata, filtered expression and PCA support reported figures. |
 | `cd8_response` | Donor-adjusted contrasts, programme testing and HCl comparisons support main conclusions. |
-| `cd8_figures` | Also produces reported quadrant and trajectory tables; not dispensable preview-only code. |
 
 ## Starting boundaries and handoffs
 
-Expression/count matrices, patient metadata, processed Seurat objects, clinical data, provider resources and analysis-prepared registries must match the paper Methods and the fields in [config/stages.tsv](../config/stages.tsv). The supplementary workbooks supply definitions and reported results; they are not drop-in replacements for arbitrary RData/RDS objects or every TSV consumed by the original analyses. See the [supplementary content map](supplementary_inputs.tsv).
+Expression/count matrices, patient metadata, processed Seurat objects, clinical data, provider resources and analysis-prepared registries must match the paper Methods and the fields in [config/stages.tsv](../config/stages.tsv). The submitted supplementary workbooks supply definitions and reported results. The configuration identifies the prepared files needed to run each task.
 
 Within each module DCF, `@task.sNN/...` references name their producer; `config/stages.tsv` fixes the execution order. Cross-task `@root/task/sNN/...` paths keep the original prepared-output convention and must refer to matching completed results. Selecting a downstream task does not automatically run its producers. Definition construction can be skipped when starting downstream from the adopted definitions. Metadata gate files and stability summaries that are consumed by later steps remain necessary dependencies even when their intermediate records are not separate submitted tables.
 
@@ -118,6 +119,6 @@ Each file begins with its purpose and configuration/usage boundary. Each stage r
 Rscript checks/run_checks.R /path/outside/checkout/checks.tsv
 ```
 
-Checks parse the code, verify all module/task routes and schemas, exercise metadata guards with fake files, and test process isolation and failure-stop behavior using synthetic stages. They do not run scientific analyses or establish numerical agreement on the study data. The consolidation was also compared expression by expression with commit `41670141faa1902e623bebcb725ec79e33b0b563`: all 86 calculation bodies and stage-specific metadata checks are preserved after expanding shared helpers and adjusting the package-root binding.
+Checks parse the code, verify all module/task routes and schemas, exercise metadata guards with fake files, and test process isolation and failure-stop behavior using synthetic stages. They do not run scientific analyses or establish numerical agreement on the study data. The consolidation was also compared expression by expression with commit `41670141faa1902e623bebcb725ec79e33b0b563`: the baseline calculations were checked after expanding shared helpers and adjusting the package-root binding.
 
-The source map in `config/stages.tsv` retains `legacy_script` only as a Git provenance key, not a current filesystem link. Original implementations are recoverable from that fixed commit and the internal backup. Current distribution contains no legacy `internal/` or `tasks/` implementation tree.
+The legacy_script column of config/stages.tsv records the provenance of each stage. Original implementations are recoverable from that fixed commit and the internal backup. Current distribution contains no legacy `internal/` or `tasks/` implementation tree.

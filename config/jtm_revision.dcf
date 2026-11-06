@@ -1,0 +1,72 @@
+# Copy this template outside the checkout and fill paths for the selected stages.
+# Prepared inputs and versions are described in docs/jtm_revision.md.
+# Use --plan first. Paths may be relative to this copied file.
+
+Module: jtm_revision
+Output-Root: SET_ME_NEW_OUTPUT_ROOT
+
+Stage: jtm_patient_mapping.s01
+atlas_original_mapping: SET_ME_atlas_original_mapping
+atlas_original_sample_sheet: SET_ME_atlas_original_sample_sheet
+output_dir: @root/jtm_patient_mapping/s01
+
+Stage: jtm_primary_models.s01
+atlas_model_contract: SET_ME_atlas_model_contract
+atlas_sample_sets_dir: SET_ME_atlas_sample_sets_dir
+atlas_legacy_gene_dir: SET_ME_atlas_legacy_gene_dir
+atlas_malignant_counts: SET_ME_atlas_malignant_counts
+atlas_myeloid_counts: SET_ME_atlas_myeloid_counts
+atlas_stromal_counts: SET_ME_atlas_stromal_counts
+atlas_tnk_counts: SET_ME_atlas_tnk_counts
+atlas_definition_exclusion: SET_ME_atlas_definition_exclusion
+output_dir: @root/jtm_primary_models/s01
+
+Stage: jtm_formal_gsea.s01
+atlas_revised_gene_dir: @jtm_primary_models.s01/gene_results
+atlas_legacy_gsea: SET_ME_atlas_legacy_gsea
+atlas_hallmark_gmt: SET_ME/h.all.v2025.1.Hs.symbols.gmt
+atlas_reactome_gmt: SET_ME_atlas_reactome_gmt
+atlas_gobp_gmt: SET_ME_atlas_gobp_gmt
+atlas_c7_gmt: SET_ME_atlas_c7_gmt
+atlas_fig6d_pathway_selection: SET_ME_atlas_fig6d_pathway_selection
+output_dir: @root/jtm_formal_gsea/s01
+
+Stage: jtm_shared_biopsy.s01
+atlas_revised_mapping: @jtm_patient_mapping.s01/cell_sample_patient_mapping.tsv
+atlas_original_sample_sheet: SET_ME_atlas_original_sample_sheet
+atlas_malignant_counts: SET_ME_atlas_malignant_counts
+atlas_tnk_counts: SET_ME_atlas_tnk_counts
+atlas_definition_exclusion: SET_ME_atlas_definition_exclusion
+atlas_hallmark_gmt: SET_ME/h.all.v2025.1.Hs.symbols.gmt
+output_dir: @root/jtm_shared_biopsy/s01
+
+Stage: fig6_scmlnet.s01
+sample_counts: SET_ME_sample_counts
+cell_metadata: SET_ME_cell_metadata
+prior_directory: SET_ME_prior_directory
+output_dir: @root/fig6_scmlnet/s01
+
+Stage: fig6_scmlnet_fine.s01
+sample_counts: SET_ME_sample_counts
+cell_metadata: SET_ME_cell_metadata
+prior_directory: SET_ME_prior_directory
+output_dir: @root/fig6_scmlnet_fine/s01
+
+Stage: fig6_network_targets.s01
+lrt_triplets: SET_ME_lrt_triplets
+tf_target_sets: SET_ME_tf_target_sets
+shortlist_targets: SET_ME_shortlist_targets
+formal_de: SET_ME_formal_de
+output_dir: @root/fig6_network_targets/s01
+
+Stage: fig6_ko_scoring.s01
+ko_tasks: SET_ME_ko_tasks
+program_membership: SET_ME_program_membership
+definition_exclusions: SET_ME_definition_exclusions
+fixed_candidates: SET_ME_fixed_candidates
+ko_profiles_dir: SET_ME_ko_profiles_dir
+output_dir: @root/fig6_ko_scoring/s01
+
+Stage: fig6_patient_links.s01
+matched_case_objects: SET_ME_matched_case_objects
+output_dir: @root/fig6_patient_links/s01
