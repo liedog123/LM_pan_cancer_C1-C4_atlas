@@ -1,7 +1,6 @@
 # Purpose: single cell states analysis stages.
 # Configuration: config/single_cell.dcf; stage contracts: config/stages.tsv.
 # Inputs are read-only; each selected stage runs in a fresh Rscript process.
-# 保留原始统计范围、种子、输入输出及阶段边界；共用函数按阶段绑定作用域。
 
 # Purpose: Score fixed gene sets and construct cellular and sample-level state labels.
 # Source at 41670141faa1902e623bebcb725ec79e33b0b563: internal/single_cell/04_score_initial_lm12.R
@@ -27,7 +26,6 @@ while(!dir.exists(parent)) {
 }
 if(file.access(parent,3L)!=0L) stop("No writable searchable output parent.")
   if (check_only) return(invisible(TRUE))
-  # 以下保留研究计算正文；不在加载模块或检查配置时执行。
 
 # Source-preserved defaults; no study filter is applied.
 options(stringsAsFactors = FALSE)
@@ -426,7 +424,6 @@ while(!dir.exists(parent)) {
 }
 if(file.access(parent,3L)!=0L) stop("No writable searchable output parent.")
   if (check_only) return(invisible(TRUE))
-  # 以下保留研究计算正文；不在加载模块或检查配置时执行。
 
 # Source-preserved defaults; no study filter is applied.
 options(stringsAsFactors = FALSE)
@@ -1106,7 +1103,6 @@ while(!dir.exists(parent)) {
 }
 if(file.access(parent,3L)!=0L) stop("No writable searchable output parent.")
   if (check_only) return(invisible(TRUE))
-  # 以下保留研究计算正文；不在加载模块或检查配置时执行。
 
 # Source-preserved defaults; no study filter is applied.
 options(stringsAsFactors = FALSE)
@@ -1605,7 +1601,6 @@ while(!dir.exists(parent)) {
 }
 if(file.access(parent,3L)!=0L) stop("No writable searchable output parent.")
   if (check_only) return(invisible(TRUE))
-  # 以下保留研究计算正文；不在加载模块或检查配置时执行。
 
 # Source-preserved defaults; no study filter is applied.
 options(stringsAsFactors = FALSE)
@@ -2161,7 +2156,6 @@ while(!dir.exists(parent)) {
 }
 if(file.access(parent,3L)!=0L) stop("No writable searchable output parent.")
   if (check_only) return(invisible(TRUE))
-  # 以下保留研究计算正文；不在加载模块或检查配置时执行。
 
 # Source-preserved defaults; no study filter is applied.
 options(stringsAsFactors = FALSE)

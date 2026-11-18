@@ -2,7 +2,6 @@
 # Purpose: Single entry point for the atlas analysis modules.
 # Inputs: config/*.dcf copied and completed outside the checkout; see docs/reproduction.md.
 # Outputs: stage-specific directories and logs; no outputs in this code checkout.
-# 阶段在独立进程中执行，避免状态、随机种子及包加载互相影响。
 options(stringsAsFactors=FALSE,warn=1)
 self <- sub("^--file=","",grep("^--file=",commandArgs(FALSE),value=TRUE))
 if(length(self)!=1L)stop("Invoke with Rscript.")

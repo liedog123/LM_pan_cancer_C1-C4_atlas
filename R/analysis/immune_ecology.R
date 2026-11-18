@@ -1,7 +1,6 @@
 # Purpose: immune ecology analysis stages.
 # Configuration: config/clinical.dcf; stage contracts: config/stages.tsv.
 # Inputs are read-only; each selected stage runs in a fresh Rscript process.
-# 保留原始统计范围、种子、输入输出及阶段边界；共用函数按阶段绑定作用域。
 
 # Purpose: Compare immune and stromal features with the specified state contrasts and testing families.
 # Source at 41670141faa1902e623bebcb725ec79e33b0b563: internal/immune_ecology/01_run_stage2_immune_ecology.R
@@ -63,7 +62,6 @@ if (file.access(existing_parent, mode = 3L) != 0L) {
   stop("output_dir has no writable searchable existing parent.", call. = FALSE)
 }
   if (check_only) return(invisible(TRUE))
-  # 以下保留研究计算正文；不在加载模块或检查配置时执行。
 
 suppressPackageStartupMessages({
   library(data.table)
@@ -814,7 +812,6 @@ if (file.access(existing_parent, mode = 3L) != 0L) {
   stop("output_dir has no writable searchable existing parent.", call. = FALSE)
 }
   if (check_only) return(invisible(TRUE))
-  # 以下保留研究计算正文；不在加载模块或检查配置时执行。
 
 suppressPackageStartupMessages({
   library(data.table)
@@ -1107,7 +1104,7 @@ main <- function() {
     order(Meta_FDR, -abs(Beta_REML))]
   top_supported <- head(top_supported, 25)
   top_lines <- if (nrow(top_supported) == 0L) {
-    "- 无跨癌稳定特征。"
+    "- No features met the cross-cancer stability criteria."
   } else {
     paste0("- ", top_supported$Method, " / ", top_supported$Feature, " / ", top_supported$Design_ID,
            ": effect=", sprintf("%.3f", top_supported$Effect_REML_Interpretable),
@@ -1116,7 +1113,7 @@ main <- function() {
            ", class=", top_supported$Evidence_Class)
   }
   conv_lines <- if (nrow(conv_src) == 0L) {
-    "- 无满足两种方法同向的compartment × design单元。"
+    "- No compartment and design pairs showed agreement between two methods."
   } else {
     paste0("- ", conv_src$Broad_Compartment, " / ", conv_src$Design_ID,
            ": ", conv_src$Convergent_Direction,
@@ -1124,33 +1121,33 @@ main <- function() {
   }
   report_path <- file.path(doc_dir, paste0("stage2_immune_ecology_report_", version_tag, ".md"))
   report_lines <- c(
-    "# Stage 2 Immune Ecology Report V0.1", "", "日期：2026-07-23", "",
-    paste0("状态：`STAGE2_EXECUTION_COMPLETE / ", gate_decision, "`"), "",
-    "## 1. 执行范围", "",
-    sprintf("本Stage复用ESTIMATE、CIBERSORT absolute和MCPcounter样本级分数，正式患者接口包含%d名患者、%d个癌种。所有检验先在癌种内完成；未重新运行去卷积，未读取旧Subtype作为标签。",
+    "# Immune and stromal associations", "", "Date: 2026-07-23", "",
+    paste0("Run complete. Eligibility decision: `", gate_decision, "`"), "",
+    "## Analysis", "",
+    sprintf("The analysis uses existing ESTIMATE, CIBERSORT absolute and MCPcounter scores from %d patients across %d cancer types. Tests were first run within cancer types. Deconvolution scores and current state labels were supplied as inputs.",
             nrow(sample_manifest), uniqueN(sample_manifest$Cancer)), "",
-    "固定比较包括C1-C4总体、三条原子局部边、C1 vs C4和continuous Acid/IG；CIBERSORT同时完成ALL_MATCHED主分析和P<0.05置信样本敏感性。", "",
-    "## 2. 分析规模与证据分类", "",
-    sprintf("癌种级结果包括%d条omnibus、%d条pairwise、%d条continuous和%d条调整模型记录；跨癌产生%d条REML meta和%d条LOO记录。",
+    "Comparisons cover C1–C4, three local contrasts, C1 vs C4 and continuous Acid and IG scores. CIBERSORT uses all matched samples, with a sensitivity analysis restricted to samples with P < 0.05.", "",
+    "## Analyses and evidence classes", "",
+    sprintf("Within-cancer results include %d omnibus, %d pairwise, %d continuous and %d adjusted model records. Cross-cancer analyses produced %d REML meta-analysis and %d leave-one-out records.",
             nrow(omnibus), nrow(pairwise), nrow(continuous), nrow(adjusted), nrow(meta), nrow(loo)), "",
-    paste0("证据分类：", paste(class_counts$Evidence_Class, class_counts$N, sep = "=", collapse = "；"), "。"), "",
-    "## 3. 跨癌稳定免疫生态特征", "", top_lines, "",
-    "上述结果只支持bulk免疫丰度/生态关联；固定signature与Acid/LM12定义基因的重叠已审计，不将其提升为因果机制。", "",
-    "## 4. 多方法一致性", "", conv_lines, "",
-    "只有至少两种互补方法同向的单元标记为METHOD_CONVERGENT；同一方法内多个细胞亚群不计作多方法互证。", "",
-    "## 5. CIBERSORT与纯度敏感性", "",
-    sprintf("CIBERSORT置信样本meta记录%d条；代表样本中状态依赖保留率审计覆盖%d个癌种。任何ALL_MATCHED与P<0.05方向不兼容的结果均降级。",
+    paste0("Evidence classes:", paste(class_counts$Evidence_Class, class_counts$N, sep = "=", collapse = "；"), "。"), "",
+    "## Stable immune and stromal features", "", top_lines, "",
+    "These results describe immune and stromal associations in bulk profiles. Overlap with Acid and LM12 definition genes was evaluated separately.", "",
+    "## Agreement between methods", "", conv_lines, "",
+    "METHOD_CONVERGENT requires agreement in direction from at least two complementary methods. Multiple cell subsets from the same method count as one method.", "",
+    "## CIBERSORT and purity sensitivity", "",
+    sprintf("The CIBERSORT sensitivity analysis produced %d meta-analysis records. Retention by state was examined in %d cancer types. Results with discordant directions between all matched samples and the P < 0.05 subset were downgraded.",
             nrow(meta[Analysis_Set == conf_set]), uniqueN(retention_src$Cancer)), "",
-    "CIBERSORT和MCPcounter均完成年龄+性别及可用TumorPurity调整；ESTIMATE不进行同源派生指标间的循环调整。", "",
+    "CIBERSORT and MCPcounter models adjusted for age and sex and evaluated tumour purity where available. ESTIMATE-derived scores were not adjusted for each other.", "",
     "## 6. Gate 2", "",
-    paste0("Gate 2决定：`", gate_decision, "`。"), "",
+    paste0("Eligibility decision: `", gate_decision, "`。"), "",
     paste0("- ", gate_checks$Check, ": ", ifelse(gate_checks$Passed, "PASS", "FAIL"), "（", gate_checks$Detail, "）"), "",
-    "Gate PASS只表示免疫生态层按合同完成并形成可审计的正向、阴性和异质结果，不等于建立免疫机制或临床标志物。", "",
-    "## 7. 主要输出", "",
-    paste0("- 证据分类：`../results/", basename(evidence_path), "`；"),
-    paste0("- 多方法矩阵：`../results/", basename(convergence_path), "`；"),
+    "Eligibility reflects completion of the prespecified analyses, including positive, null and heterogeneous findings.", "",
+    "## Output files", "",
+    paste0("- Evidence classification: `../results/", basename(evidence_path), "`；"),
+    paste0("- Agreement between methods: `../results/", basename(convergence_path), "`；"),
     paste0("- Gate 2：`../results/", basename(gate_path), "`；"),
-    paste0("- 图件manifest：`../results/", basename(figure_manifest_path), "`。")
+    paste0("- Figure manifest: `../results/", basename(figure_manifest_path), "`。")
   )
   writeLines(report_lines, report_path, useBytes = TRUE)
 

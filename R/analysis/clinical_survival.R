@@ -1,7 +1,6 @@
 # Purpose: clinical survival analysis stages.
 # Configuration: config/clinical.dcf; stage contracts: config/stages.tsv.
 # Inputs are read-only; each selected stage runs in a fresh Rscript process.
-# 保留原始统计范围、种子、输入输出及阶段边界；共用函数按阶段绑定作用域。
 
 # Purpose: Reproduce AG1-versus-AG3 survival inputs, Cox models and formal KM source data.
 # Source at 41670141faa1902e623bebcb725ec79e33b0b563: internal/ag_survival/00_prepare_ag_survival_inputs.R
@@ -57,7 +56,6 @@ if (file.access(existing_parent, mode = 3L) != 0L) {
   stop("output_dir has no writable searchable existing parent.", call. = FALSE)
 }
   if (check_only) return(invisible(TRUE))
-  # 以下保留研究计算正文；不在加载模块或检查配置时执行。
 `load_named` <- bind_stage_helper(shared_load_named_025, environment())
 projects <- load_named(projects_file, "projects")
 clinical_data_cluster_list <- load_named(clinical_file, "clinical_data_cluster_list")
@@ -127,7 +125,6 @@ if (file.access(existing_parent, mode = 3L) != 0L) {
   stop("output_dir has no writable searchable existing parent.", call. = FALSE)
 }
   if (check_only) return(invisible(TRUE))
-  # 以下保留研究计算正文；不在加载模块或检查配置时执行。
 
 suppressPackageStartupMessages({ library(dplyr); library(tidyr); library(survival) })
 `load_named` <- bind_stage_helper(shared_load_named_025, environment())
@@ -298,7 +295,6 @@ if (file.access(existing_parent, mode = 3L) != 0L) {
   stop("output_dir has no writable searchable existing parent.", call. = FALSE)
 }
   if (check_only) return(invisible(TRUE))
-  # 以下保留研究计算正文；不在加载模块或检查配置时执行。
 
 suppressPackageStartupMessages({ library(dplyr); library(ggplot2); library(readr) })
 `load_named` <- bind_stage_helper(shared_load_named_025, environment())
@@ -557,7 +553,6 @@ if (file.access(existing_parent, mode = 3L) != 0L) {
   stop("output_dir has no writable searchable existing parent.", call. = FALSE)
 }
   if (check_only) return(invisible(TRUE))
-  # 以下保留研究计算正文；不在加载模块或检查配置时执行。
 
 suppressPackageStartupMessages({ library(survival) })
 `load_named` <- bind_stage_helper(shared_load_named_025, environment())
@@ -795,7 +790,6 @@ if (file.access(existing_parent, mode = 3L) != 0L) {
   stop("output_dir has no writable searchable existing parent.", call. = FALSE)
 }
   if (check_only) return(invisible(TRUE))
-  # 以下保留研究计算正文；不在加载模块或检查配置时执行。
 
 set.seed(20260722)
 suppressPackageStartupMessages({

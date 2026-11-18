@@ -1,7 +1,6 @@
 # Purpose: lncrna rppa analysis stages.
 # Configuration: config/molecular.dcf; stage contracts: config/stages.tsv.
 # Inputs are read-only; each selected stage runs in a fresh Rscript process.
-# 保留原始统计范围、种子、输入输出及阶段边界；共用函数按阶段绑定作用域。
 
 # Purpose: Fit lncRNA and RPPA comparisons and derive recurrent features and linked functions.
 # Source at 41670141faa1902e623bebcb725ec79e33b0b563: internal/transcriptome_proteome/04_run_lncrna_rppa_models.R
@@ -31,7 +30,6 @@ while(!dir.exists(parent)) {
 }
 if(file.access(parent,3L)!=0L) stop("No writable searchable output parent.")
   if (check_only) return(invisible(TRUE))
-  # 以下保留研究计算正文；不在加载模块或检查配置时执行。
 
 suppressPackageStartupMessages({
   library(data.table)
@@ -288,7 +286,7 @@ run_layer_models <- function(expr, meta, feature_dt, cancer, layer,
   out_file <- file.path(out_dir, sprintf("%s_%s_feature_models_v0.1_20260723.tsv.gz",
                                         cancer, tolower(layer)))
   fwrite(ans, out_file, sep = "\t", quote = TRUE, na = "NA", compress = "gzip")
-  if (!file.exists(out_file) || file.info(out_file)$size == 0) stop("输出为空: ", out_file)
+  if (!file.exists(out_file) || file.info(out_file)$size == 0) stop("Empty output: ", out_file)
 
   coverage <- ans[, .(
     N_Features = .N,
@@ -316,13 +314,13 @@ main <- function() {
   )
   gate <- fread(paths$gate)
   if (gate$decision != "PASS_STAGE3_READINESS_AUTHORIZE_FORMAL_ANALYSIS") {
-    stop("Stage 3 readiness未授权正式模型")
+    stop("Required upstream checks for the formal models failed")
   }
 
   patient <- fread(paths$patient)
   patient[, Sample := norm_sample(Sample)]
   if (anyDuplicated(patient$Patient_ID) || anyDuplicated(patient$Sample)) {
-    stop("代表患者接口不唯一")
+    stop("Representative patient keys are not unique")
   }
   all_cancers <- sort(unique(patient$Cancer))
   if (!setequal(all_cancers, expected_cancers)) stop("Patient manifest must contain the complete formal 22-cancer scope.")
@@ -346,7 +344,7 @@ main <- function() {
   rownames(rppa_mat) <- as.character(rppa_raw[[1]])
   colnames(rppa_mat) <- names(rppa_raw)[-1]
   rppa_meta <- rppa_dictionary[match(rownames(rppa_mat), raw_feature)]
-  if (anyNA(rppa_meta$raw_feature)) stop("RPPA字典未覆盖全部feature")
+  if (anyNA(rppa_meta$raw_feature)) stop("RPPA dictionary does not cover all features")
 
   coverage_rows <- list()
   sample_manifest_rows <- list()
@@ -370,7 +368,7 @@ main <- function() {
     l_expr <- log2(l_aligned$mat[l_keep, , drop = FALSE] + 1)
     l_reg <- lnc_registry[reg_idx[l_keep]]
     rownames(l_expr) <- l_reg$formal_feature_id
-    if (anyDuplicated(rownames(l_expr))) stop("lncRNA正式Ensembl ID重复: ", cancer)
+    if (anyDuplicated(rownames(l_expr))) stop("Duplicate Ensembl IDs in lncRNA inputs: ", cancer)
     l_feature <- data.table(
       Feature_ID = l_reg$formal_feature_id,
       Feature_Label = l_reg$formal_display_symbol,
@@ -486,7 +484,6 @@ while(!dir.exists(parent)) {
 }
 if(file.access(parent,3L)!=0L) stop("No writable searchable output parent.")
   if (check_only) return(invisible(TRUE))
-  # 以下保留研究计算正文；不在加载模块或检查配置时执行。
 
 suppressPackageStartupMessages({
   library(data.table)
@@ -507,7 +504,7 @@ main <- function() {
   tcpa_file <- unname(paths["tcpa_table13"])
   final_dir <- file.path(out_dir,"01_freeze_and_source")
   if (dir.exists(final_dir)) {
-    stop("正式输出目录已存在，拒绝覆盖: ", final_dir)
+    stop("Output directory already exists: ", final_dir)
   }
   tmp_dir <- paste0(final_dir, ".tmp_", Sys.getpid())
   dir.create(tmp_dir, recursive = TRUE, showWarnings = FALSE)
@@ -530,10 +527,10 @@ main <- function() {
   required <- c(model_files, dictionary_file, tcpa_file)
   if (any(!file.exists(required)) ||
       any(file.info(required)$size <= 0)) {
-    stop("存在缺失或空的冻结输入")
+    stop("Missing or empty required inputs")
   }
 
-  log_event("START", "构建RPPA C1 vs C4复现和TCPA绘图源数据", list(
+  log_event("START", "Preparing RPPA C1 vs C4 recurrence results and TCPA plotting data", list(
     environment = "R4.5.1",
     input_cancers = length(expected_cancers),
     min_group_n = min_group_n,
@@ -557,7 +554,7 @@ main <- function() {
         anyDuplicated(x$Feature_ID) ||
         any(x$Target != "C1") ||
         any(x$Reference != "C4")) {
-      stop("单癌种RPPA正式输入身份或维度错误: ", cancer)
+      stop("Unexpected cancer-specific RPPA input identifiers or dimensions: ", cancer)
     }
     x
   }
@@ -600,7 +597,7 @@ main <- function() {
   dictionary <- fread(dictionary_file)
   if (nrow(dictionary) != 258L ||
       anyDuplicated(dictionary$standardized_feature)) {
-    stop("RPPA冻结字典不是258个唯一feature")
+    stop("Expected 258 unique features in the RPPA dictionary")
   }
   dictionary_small <- dictionary[, .(
     Feature_ID = standardized_feature,
@@ -691,7 +688,7 @@ main <- function() {
   # 构建Supplementary Table 13到当前258-feature字典的严格映射。
   official <- fread(tcpa_file)
   if (nrow(official) != 75L || uniqueN(official$Pathway) != 10L) {
-    stop("TCPA Supplementary Table 13结构化输入维度错误")
+    stop("Unexpected dimensions in TCPA Supplementary Table 13")
   }
   official[, Source_Normalized := normalize_token(Source_Protein_Token)]
   official[, Feature_Normalized := Source_Normalized]
@@ -707,7 +704,7 @@ main <- function() {
     official, dictionary_map, by = "Feature_Normalized", all.x = TRUE
   )
   if (anyNA(official_map$Feature_ID)) {
-    stop("TCPA Table 13存在未映射到258-feature字典的成员")
+    stop("TCPA Table 13 contains members missing from the 258-feature dictionary")
   }
 
   selected_map <- merge(
@@ -1020,7 +1017,7 @@ main <- function() {
   fwrite(qa, qa_file, sep = "\t", na = "NA")
   if (!all(qa$Pass)) {
     print(qa)
-    stop("RPPA C1 vs C4 source machine QA失败")
+    stop("RPPA C1 vs C4 outputs failed validation")
   }
 
   manifest_inputs <- data.table(
@@ -1043,9 +1040,9 @@ main <- function() {
 
   dir.create(dirname(final_dir), recursive = TRUE, showWarnings = FALSE)
   if (!file.rename(tmp_dir, final_dir)) {
-    stop("无法原子冻结RPPA C1 vs C4 source目录")
+    stop("Could not save the RPPA C1 vs C4 outputs")
   }
-  log_event("DONE", "RPPA C1 vs C4复现和TCPA源数据完成", list(
+  log_event("DONE", "Finished preparing RPPA recurrence and TCPA plotting data", list(
     runtime_sec = round(as.numeric(difftime(
       Sys.time(), start_time, units = "secs"
     )), 1),
@@ -1095,7 +1092,6 @@ while(!dir.exists(parent)) {
 }
 if(file.access(parent,3L)!=0L) stop("No writable searchable output parent.")
   if (check_only) return(invisible(TRUE))
-  # 以下保留研究计算正文；不在加载模块或检查配置时执行。
 
 
 suppressPackageStartupMessages({
@@ -1118,10 +1114,10 @@ n_cancers <- length(expected_cancers)
 min_recurrent <- ceiling(n_cancers * 0.30)
 
 if (dir.exists(output_dir)) {
-  stop("正式输出目录已存在，拒绝覆盖: ", output_dir)
+  stop("Output directory already exists: ", output_dir)
 }
 if (dir.exists(tmp_dir)) {
-  stop("临时输出目录已存在: ", tmp_dir)
+  stop("Temporary output directory already exists: ", tmp_dir)
 }
 dir.create(tmp_dir, recursive = TRUE, showWarnings = FALSE)
 
@@ -1131,7 +1127,7 @@ read_one <- function(cancer) {
     paste0(cancer, "_lncrna_feature_models_v0.1_20260723.tsv.gz")
   )
   if (!file.exists(path) || file.info(path)$size <= 0) {
-    stop("缺少或为空的输入文件: ", path)
+    stop("Missing or empty input files: ", path)
   }
   x <- fread(path)
   x <- x[
@@ -1140,20 +1136,20 @@ read_one <- function(cancer) {
       Model_Type == "UNADJUSTED"
   ]
   if (!nrow(x)) {
-    stop("未提取到正式C1 vs C4 lncRNA结果: ", cancer)
+    stop("No C1 vs C4 lncRNA results extracted: ", cancer)
   }
   if (uniqueN(x$Cancer) != 1L || unique(x$Cancer) != cancer ||
       uniqueN(x$Layer) != 1L || unique(x$Layer) != "LNCRNA" ||
       any(x$Target != "C1") || any(x$Reference != "C4")) {
-    stop("输入设计身份不符合合同: ", cancer)
+    stop("Unexpected identifiers in the input design: ", cancer)
   }
   if (anyDuplicated(x[, .(Cancer, Feature_ID)])) {
-    stop("单癌种Feature_ID重复: ", cancer)
+    stop("Duplicate Feature_ID values within a cancer type: ", cancer)
   }
   x
 }
 
-message("读取22癌种正式C1 vs C4 lncRNA结果")
+message("Reading C1 vs C4 lncRNA results for 22 cancer types")
 individual <- rbindlist(lapply(expected_cancers, read_one), use.names = TRUE)
 
 individual[, Single_Cancer_Direction := fifelse(
@@ -1216,7 +1212,7 @@ setorder(
 
 candidates <- recurrence[Formal_Functional_Candidate == TRUE]
 if (!nrow(candidates)) {
-  stop("没有lncRNA通过预定义复现门槛")
+  stop("No lncRNAs met the recurrence criteria")
 }
 
 summary_table <- rbindlist(list(
@@ -1282,7 +1278,7 @@ qa <- data.table(
 if (!all(qa$Pass)) {
   fwrite(qa, file.path(tmp_dir, "stage3_lncrna_c1c4_recurrence_qa_v0.1_20260730.tsv"),
          sep = "\t")
-  stop("lncRNA C1 vs C4复现候选QA失败")
+  stop("Recurring C1 vs C4 lncRNA candidates failed validation")
 }
 
 fwrite(
@@ -1318,14 +1314,14 @@ fwrite(
 
 dir.create(output_parent, recursive = TRUE, showWarnings = FALSE)
 if (!file.rename(tmp_dir, output_dir)) {
-  stop("无法原子提交正式输出目录: ", output_dir)
+  stop("Could not save output directory: ", output_dir)
 }
 
 message(
-  "完成：", nrow(candidates), "个正式候选；C1-high=",
+  "Finished. ", nrow(candidates), " candidates; C1-high=",
   candidates[Recurrent_Class == "C1_HIGH", .N], "；C4-high=",
   candidates[Recurrent_Class == "C4_HIGH", .N],
-  "；双向复现审计=", recurrence[Recurrent_Class == "BIDIRECTIONAL_RECURRENT", .N]
+  "; recurrent in both directions=", recurrence[Recurrent_Class == "BIDIRECTIONAL_RECURRENT", .N]
 )
 }
 
@@ -1356,7 +1352,6 @@ while(!dir.exists(parent)) {
 }
 if(file.access(parent,3L)!=0L) stop("No writable searchable output parent.")
   if (check_only) return(invisible(TRUE))
-  # 以下保留研究计算正文；不在加载模块或检查配置时执行。
 
 
 suppressPackageStartupMessages({
@@ -1378,7 +1373,7 @@ standardize_rank_rows <- function(x) {
   means <- rowMeans(ranks)
   sds <- matrixStats::rowSds(ranks)
   if (any(!is.finite(sds) | sds <= 0)) {
-    stop("通过IQR过滤后仍存在秩方差为0的feature")
+    stop("Zero rank variance remains after IQR filtering")
   }
   sweep(sweep(ranks, 1L, means, "-"), 1L, sds, "/")
 }
@@ -1389,27 +1384,27 @@ load_lncrna_matrix <- function(cancer, candidate_ids, annotation, input_root) {
     paste0("TCGA-", cancer, "_lncrna_expr_tpm.rdata")
   )
   if (!file.exists(input_file) || file.info(input_file)$size <= 0) {
-    stop("缺少或为空的lncRNA TPM: ", input_file)
+    stop("Missing or empty lncRNA TPM data: ", input_file)
   }
   env <- new.env(parent = emptyenv())
   load(input_file, envir = env)
   if (!exists("lncrna_expr_tpm", envir = env, inherits = FALSE)) {
-    stop("lncRNA RData缺少lncrna_expr_tpm: ", cancer)
+    stop("lncRNA RData lacks lncrna_expr_tpm: ", cancer)
   }
   raw <- as.matrix(env$lncrna_expr_tpm)
   storage.mode(raw) <- "double"
   raw_key <- norm_symbol(rownames(raw))
   if (any(!nzchar(raw_key)) || anyDuplicated(raw_key)) {
-    stop("lncRNA源symbol为空或重复: ", cancer)
+    stop("Empty or duplicate input lncRNA symbols: ", cancer)
   }
 
   ann <- annotation[match(candidate_ids, formal_feature_id)]
   if (anyNA(ann$formal_feature_id)) {
-    stop("候选lncRNA不在正式annotation registry: ", cancer)
+    stop("Candidate lncRNA is absent from the annotation registry: ", cancer)
   }
   idx <- match(ann$source_symbol_key, raw_key)
   if (anyNA(idx)) {
-    stop("候选lncRNA无法映射至表达矩阵: ", cancer)
+    stop("Candidate lncRNA could not be mapped to the expression matrix: ", cancer)
   }
   mat <- raw[idx, , drop = FALSE]
   rownames(mat) <- ann$formal_feature_id
@@ -1428,17 +1423,17 @@ align_matrices <- function(patient_cancer, mrna, lnc) {
       patient_cancer$Sample %chin% colnames(lnc)
   ]
   if (length(samples) < 50L) {
-    stop("mRNA/lncRNA共同代表患者少于50: ", unique(patient_cancer$Cancer))
+    stop("Fewer than 50 shared representative patients with mRNA and lncRNA data: ", unique(patient_cancer$Cancer))
   }
   meta <- patient_cancer[match(samples, Sample)]
   mrna <- mrna[, samples, drop = FALSE]
   lnc <- lnc[, samples, drop = FALSE]
   if (!identical(colnames(mrna), meta$Sample) ||
       !identical(colnames(lnc), meta$Sample)) {
-    stop("mRNA/lncRNA/患者三方样本未严格对齐")
+    stop("mRNA, lncRNA and patient samples are not aligned")
   }
   if (any(!is.finite(mrna)) || any(!is.finite(lnc))) {
-    stop("表达矩阵存在非有限值")
+    stop("Expression matrix contains non-finite values")
   }
   list(meta = meta, mrna = mrna, lnc = lnc)
 }
@@ -1449,13 +1444,13 @@ run_one_cancer <- function(cancer, patient, mrna_list, annotation, candidates,
     Cancer == cancer & C_subtype %chin% paste0("C", 1:4)
   ]
   if (!cancer %chin% names(mrna_list)) {
-    stop("mRNA对象缺少癌种: ", cancer)
+    stop("Cancer type absent from mRNA object: ", cancer)
   }
   mrna <- as.matrix(mrna_list[[cancer]]$expression_data)
   storage.mode(mrna) <- "double"
   genes <- norm_symbol(rownames(mrna))
   if (any(!nzchar(genes)) || anyDuplicated(genes)) {
-    stop("mRNA gene symbol为空或重复: ", cancer)
+    stop("Empty or duplicate mRNA gene symbols: ", cancer)
   }
   rownames(mrna) <- genes
 
@@ -1472,7 +1467,7 @@ run_one_cancer <- function(cancer, patient, mrna_list, annotation, candidates,
   mrna_log <- mrna_log[mrna_keep, , drop = FALSE]
   mrna_genes <- rownames(mrna_log)
   if (!length(mrna_genes)) {
-    stop("mRNA过滤后为空: ", cancer)
+    stop("No mRNA features remain after filtering: ", cancer)
   }
 
   lnc_log <- log2(aligned$lnc + 1)
@@ -1606,12 +1601,12 @@ main <- function() {
   final_dir <- file.path(out_dir,"01_gene_level_coexpression")
   if (dir.exists(final_dir) &&
       length(list.files(final_dir, all.files = TRUE, no.. = TRUE))) {
-    stop("输出目录已存在且非空，拒绝覆盖: ", final_dir)
+    stop("Output directory already exists and is non-empty: ", final_dir)
   }
   tmp_dir <- paste0(final_dir, ".tmp_", Sys.getpid())
   dir.create(out_dir,recursive=TRUE,showWarnings=FALSE)
   if (dir.exists(tmp_dir)) {
-    stop("临时目录已存在: ", tmp_dir)
+    stop("Temporary directory already exists: ", tmp_dir)
   }
   source_dir <- file.path(tmp_dir, "source_data")
   edge_dir <- file.path(tmp_dir, "passing_edges_by_cancer")
@@ -1626,27 +1621,27 @@ main <- function() {
   file_inputs <- unlist(paths[c("patient", "annotation", "candidates", "mrna")])
   if (any(!file.exists(file_inputs)) ||
       any(file.info(file_inputs)$size <= 0)) {
-    stop("缺少或为空的冻结文件输入")
+    stop("Missing or empty required input files")
   }
   if (!dir.exists(paths$lnc_root)) {
-    stop("缺少lncRNA表达根目录")
+    stop("Missing lncRNA expression directory")
   }
 
   patient <- fread(paths$patient)
   patient[, Sample := norm_sample(Sample)]
   if (anyDuplicated(patient$Patient_ID) || anyDuplicated(patient$Sample)) {
-    stop("代表患者接口不唯一")
+    stop("Representative patient keys are not unique")
   }
   cancers <- sort(unique(patient$Cancer))
   if (length(cancers) != 22L) {
-    stop("正式癌种数不是22")
+    stop("Expected 22 cancer types")
   }
 
   if (!setequal(cancers, expected_cancers)) stop("Patient cancer scope must match the complete formal 22-cancer set.")
   annotation <- fread(paths$annotation)[formal_feature_eligible == TRUE]
   annotation[, source_symbol_key := norm_symbol(source_symbol_key)]
   if (anyDuplicated(annotation$formal_feature_id)) {
-    stop("lncRNA annotation registry键重复")
+    stop("Duplicate keys in the lncRNA annotation registry")
   }
   candidates <- fread(paths$candidates)
   candidates <- candidates[
@@ -1654,20 +1649,20 @@ main <- function() {
       Recurrent_Class %chin% c("C1_HIGH", "C4_HIGH")
   ]
   if (!nrow(candidates) || anyDuplicated(candidates$Feature_ID)) {
-    stop("正式候选为空或Feature_ID重复")
+    stop("Candidate set is empty or contains duplicate Feature_ID values")
   }
   if (any(!candidates$Feature_ID %chin% annotation$formal_feature_id)) {
-    stop("正式候选不在lncRNA annotation registry")
+    stop("Candidate missing from the lncRNA annotation registry")
   }
 
   env <- new.env(parent = emptyenv())
   load(paths$mrna, envir = env)
   if (!exists("pancancer_data_list", envir = env, inherits = FALSE)) {
-    stop("mRNA RData缺少pancancer_data_list")
+    stop("mRNA RData lacks pancancer_data_list")
   }
   mrna_list <- env$pancancer_data_list
   if (any(!cancers %chin% names(mrna_list))) {
-    stop("mRNA癌种输入不完整")
+    stop("Incomplete cancer-specific mRNA inputs")
   }
 
   fwrite(
@@ -1778,11 +1773,11 @@ main <- function() {
     sep = "\t"
   )
   if (!all(machine_qa$Pass)) {
-    stop("lncRNA–mRNA癌种内相关机器QA未全部通过")
+    stop("Within-cancer lncRNA and mRNA correlations failed validation")
   }
 
   if (!file.rename(tmp_dir, final_dir)) {
-    stop("临时目录原子提交失败: ", tmp_dir)
+    stop("Could not move temporary outputs into place: ", tmp_dir)
   }
   log_event(
     "DONE", "Stage 3 lncRNA C1 vs C4 gene coexpression complete",
@@ -1833,7 +1828,6 @@ while(!dir.exists(parent)) {
 }
 if(file.access(parent,3L)!=0L) stop("No writable searchable output parent.")
   if (check_only) return(invisible(TRUE))
-  # 以下保留研究计算正文；不在加载模块或检查配置时执行。
 
 
 suppressPackageStartupMessages({
@@ -1855,14 +1849,14 @@ main <- function() {
 
   if (any(!file.exists(c(manifest_path, candidate_path))) ||
       any(file.info(c(manifest_path, candidate_path))$size <= 0)) {
-    stop("edge recurrence输入缺失或为空")
+    stop("Missing or empty edge recurrence inputs")
   }
   if (dir.exists(final_dir) &&
       length(list.files(final_dir, all.files = TRUE, no.. = TRUE))) {
-    stop("输出目录已存在且非空，拒绝覆盖: ", final_dir)
+    stop("Output directory already exists and is non-empty: ", final_dir)
   }
   if (dir.exists(tmp_dir)) {
-    stop("临时输出目录已存在: ", tmp_dir)
+    stop("Temporary output directory already exists: ", tmp_dir)
   }
   source_dir <- file.path(tmp_dir, "source_data")
   summary_dir <- file.path(tmp_dir, "summary")
@@ -1888,10 +1882,10 @@ main <- function() {
       Recurrent_Class %chin% c("C1_HIGH", "C4_HIGH")
   ]
   if (nrow(manifest) != 22L || uniqueN(manifest$Cancer) != 22L) {
-    stop("相关manifest未覆盖22癌")
+    stop("Correlation manifest does not cover all 22 cancer types")
   }
   if (!nrow(candidates) || anyDuplicated(candidates$Feature_ID)) {
-    stop("正式lncRNA候选为空或重复")
+    stop("lncRNA candidates are empty or duplicated")
   }
   input_files <- c(
     manifest$Edge_Output, manifest$LNCRNA_Availability_Output,
@@ -1899,7 +1893,7 @@ main <- function() {
   )
   if (any(!file.exists(input_files)) ||
       any(file.info(input_files)$size <= 0)) {
-    stop("逐癌相关或可评价性文件缺失/为空")
+    stop("Missing or empty cancer-specific correlation or eligibility data")
   }
 
   log_event(
@@ -1930,7 +1924,7 @@ main <- function() {
   ])
   if (anyDuplicated(lnc_availability[, .(Feature_ID, Cancer)]) ||
       anyDuplicated(mrna_availability[, .(Gene, Cancer)])) {
-    stop("可评价性键不唯一")
+    stop("Eligibility keys are not unique")
   }
 
   feature_levels <- candidates$Feature_ID
@@ -1987,13 +1981,13 @@ main <- function() {
   ), use.names = TRUE, fill = TRUE)
   passing_edges[, Gene := toupper(trimws(Gene))]
   if (anyDuplicated(passing_edges[, .(Cancer, Feature_ID, Gene)])) {
-    stop("通过边Cancer × Feature_ID × Gene键不唯一")
+    stop("Cancer, Feature_ID and gene keys are not unique among retained edges")
   }
   if (any(
     passing_edges$Cancer_LNCRNA_BH_FDR >= 0.05 |
       abs(passing_edges$Rho) < 0.50
   )) {
-    stop("单癌种正式相关边违反FDR或rho门槛")
+    stop("A cancer-specific edge violates the FDR or rho threshold")
   }
 
   edge_audit <- passing_edges[, .(
@@ -2054,12 +2048,12 @@ main <- function() {
   )
   core_edges <- edge_audit[Formal_Core_Edge == TRUE]
   if (!nrow(core_edges)) {
-    stop("没有lncRNA–mRNA边通过正式复现门槛")
+    stop("No lncRNA and mRNA edges met the recurrence criteria")
   }
   if (anyDuplicated(
     core_edges[, .(Feature_ID, Gene, Correlation_Direction)]
   )) {
-    stop("正式核心边键重复")
+    stop("Duplicate keys for core edges")
   }
 
   unit_summary <- core_edges[, .(
@@ -2161,7 +2155,7 @@ main <- function() {
   if (!all(qa$Pass)) {
     fwrite(qa, file.path(qa_dir, "machine_qa_v0.1_20260730.tsv"),
            sep = "\t")
-    stop("lncRNA–mRNA边复现QA未全部通过")
+    stop("lncRNA and mRNA edge recurrence failed validation")
   }
 
   fwrite(
@@ -2235,11 +2229,11 @@ main <- function() {
     sep = "\t"
   )
   if (!all(file_qa$Pass)) {
-    stop("edge recurrence输出存在空文件")
+    stop("Empty edge recurrence outputs")
   }
 
   if (!file.rename(tmp_dir, final_dir)) {
-    stop("临时目录原子提交失败: ", tmp_dir)
+    stop("Could not move temporary outputs into place: ", tmp_dir)
   }
   log_event(
     "DONE", "Stage 3 lncRNA C1 vs C4 edge recurrence complete",
@@ -2290,7 +2284,6 @@ while(!dir.exists(parent)) {
 }
 if(file.access(parent,3L)!=0L) stop("No writable searchable output parent.")
   if (check_only) return(invisible(TRUE))
-  # 以下保留研究计算正文；不在加载模块或检查配置时执行。
 
 
 suppressPackageStartupMessages({
@@ -2308,7 +2301,7 @@ read_gmt <- function(path, collection) {
   lines <- lines[nzchar(trimws(lines))]
   parts <- strsplit(lines, "\t", fixed = TRUE)
   if (any(lengths(parts) < 3L)) {
-    stop(collection, " GMT存在少于3列的记录")
+    stop(collection, " GMT contains records with fewer than three columns")
   }
   registry <- rbindlist(lapply(seq_along(parts), function(i) {
     data.table(
@@ -2357,14 +2350,14 @@ main <- function() {
   input_files <- unlist(input_paths, use.names = FALSE)
   if (any(!file.exists(input_files)) ||
       any(file.info(input_files)$size <= 0)) {
-    stop("linked-mRNA ORA输入缺失或为空")
+    stop("Missing or empty linked-mRNA ORA inputs")
   }
   if (dir.exists(final_dir) &&
       length(list.files(final_dir, all.files = TRUE, no.. = TRUE))) {
-    stop("输出目录已存在且非空，拒绝覆盖: ", final_dir)
+    stop("Output directory already exists and is non-empty: ", final_dir)
   }
   if (dir.exists(tmp_dir)) {
-    stop("临时目录已存在: ", tmp_dir)
+    stop("Temporary directory already exists: ", tmp_dir)
   }
   source_dir <- file.path(tmp_dir, "source_data")
   resource_dir <- file.path(tmp_dir, "resource_manifest")
@@ -2381,7 +2374,7 @@ main <- function() {
   if (!nrow(units) || anyDuplicated(
     units[, .(Feature_ID, Correlation_Direction)]
   )) {
-    stop("ORA单元为空或键重复")
+    stop("ORA units are empty or contain duplicate keys")
   }
   units[, Unit_ID := paste(
     Recurrent_Class, Feature_ID, Correlation_Direction, sep = "::"
@@ -2396,7 +2389,7 @@ main <- function() {
   core_input[, Gene := toupper(trimws(Gene))]
   if (any(!nzchar(core_input$Gene)) ||
       anyDuplicated(core_input[, .(Unit_ID, Gene)])) {
-    stop("ORA输入Unit_ID × Gene为空或重复")
+    stop("ORA input has no Unit_ID and gene pairs or contains duplicates")
   }
   observed <- core_input[, .(Observed_Input_N = uniqueN(Gene)), by = Unit_ID]
   count_check <- merge(
@@ -2404,18 +2397,18 @@ main <- function() {
     by = "Unit_ID", all.x = TRUE
   )
   if (any(count_check$N_Linked_MRNA != count_check$Observed_Input_N)) {
-    stop("核心边数量与ORA单元注册表不一致")
+    stop("Core edge count does not match the ORA unit registry")
   }
   background[, Gene := toupper(trimws(Gene))]
   background <- unique(background[, .(
     Feature_ID, Gene, N_Evaluable_Cancers
   )])
   if (anyDuplicated(background[, .(Feature_ID, Gene)])) {
-    stop("lncRNA特异背景键重复")
+    stop("Duplicate keys in lncRNA-specific backgrounds")
   }
   missing_core <- core_input[!background, on = .(Feature_ID, Gene)]
   if (nrow(missing_core)) {
-    stop("存在不属于lncRNA特异背景的linked mRNA")
+    stop("Linked mRNA is missing from its lncRNA-specific background")
   }
   background_summary <- background[, .(
     Universe_N = uniqueN(Gene),
@@ -2453,7 +2446,7 @@ main <- function() {
   )
   if (any(!file.exists(resource_specs$Path)) ||
       any(file.info(resource_specs$Path)$size <= 0)) {
-    stop("GMT资源缺失或为空")
+    stop("Missing or empty GMT resource")
   }
   resource_specs[, `:=`(
     Size_Bytes = file.info(Path)$size,
@@ -2470,7 +2463,7 @@ main <- function() {
   ))
   if (anyDuplicated(term_registry$Term_Key) ||
       anyDuplicated(term_membership[, .(Term_Key, Gene)])) {
-    stop("GMT term或membership键重复")
+    stop("Duplicate GMT term or membership keys")
   }
 
   feature_levels <- sort(unique(units$Feature_ID))
@@ -2587,7 +2580,7 @@ main <- function() {
     ora$Full_Significant &
       ora$Overlap_N != ora$Membership_Overlap_N
   )) {
-    stop("显著term overlap计数与membership不一致")
+    stop("Significant term overlap counts do not match the membership table")
   }
 
   significant_ora <- ora[Full_Significant == TRUE]
@@ -2657,7 +2650,7 @@ main <- function() {
   if (!all(qa$Pass)) {
     fwrite(qa, file.path(qa_dir, "machine_qa_v0.1_20260730.tsv"),
            sep = "\t")
-    stop("linked-mRNA ORA机器QA未全部通过")
+    stop("Linked-mRNA ORA failed validation")
   }
 
   fwrite(units, file.path(
@@ -2707,11 +2700,11 @@ main <- function() {
     qa_dir, "output_file_qa_v0.1_20260730.tsv"
   ), sep = "\t")
   if (!all(file_qa$Pass)) {
-    stop("ORA输出存在空文件")
+    stop("Empty ORA outputs")
   }
 
   if (!file.rename(tmp_dir, final_dir)) {
-    stop("临时目录原子提交失败: ", tmp_dir)
+    stop("Could not move temporary outputs into place: ", tmp_dir)
   }
   log_event(
     "DONE", "Stage 3 lncRNA C1 vs C4 linked-mRNA ORA complete",

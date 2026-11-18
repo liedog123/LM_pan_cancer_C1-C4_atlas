@@ -1,7 +1,6 @@
 # Purpose: drug response analysis stages.
 # Configuration: config/drug.dcf; stage contracts: config/stages.tsv.
 # Inputs are read-only; each selected stage runs in a fresh Rscript process.
-# 保留原始统计范围、种子、输入输出及阶段边界；共用函数按阶段绑定作用域。
 
 # Purpose: Compare prepared GLDS-corrected predictions between C1 and C4.
 # Source at 41670141faa1902e623bebcb725ec79e33b0b563: internal/drug_response/01_c1c4_from_corrected_predictions.R
@@ -69,7 +68,6 @@ if (file.access(existing_parent, mode = 2L) != 0L) {
   stop("output_dir has no writable existing parent.", call. = FALSE)
 }
   if (check_only) return(invisible(TRUE))
-  # 以下保留研究计算正文；不在加载模块或检查配置时执行。
 
 suppressPackageStartupMessages({
   library(data.table)
@@ -573,7 +571,6 @@ while(!dir.exists(parent)) {
 }
 if(file.access(parent,3L)!=0L) stop("No writable searchable output parent.")
   if (check_only) return(invisible(TRUE))
-  # 以下保留研究计算正文；不在加载模块或检查配置时执行。
 
 suppressPackageStartupMessages(library(readxl))
 # 从独立的正式或公开续跑中间表继续；不要求先重新拟合内部模型。
@@ -629,14 +626,14 @@ safe_cor_test <- function(x, y, method) {
   c(estimate = unname(test$estimate), p_value = test$p.value)
 }
 
-message("[Stage5-crossplatform] 核验输入")
+message("Checking drug response inputs")
 required_paths <- c(
   gdsc_response_path, prism_curve_path, prism_cell_path
 )
 if (!all(file.exists(required_paths))) {
-  stop("缺少输入: ", paste(required_paths[!file.exists(required_paths)], collapse = ", "))
+  stop("Missing input: ", paste(required_paths[!file.exists(required_paths)], collapse = ", "))
 }
-if (!all(file.info(required_paths)$size > 0)) stop("存在空输入文件")
+if (!all(file.info(required_paths)$size > 0)) stop("Empty input files")
 
 sha_lines <- system2(
   "sha256sum",
@@ -653,9 +650,9 @@ checksum_table <- data.frame(
   stringsAsFactors = FALSE
 )
 write_tsv(checksum_table, file.path(result_dir, "prism_uploaded_input_checksum.tsv"))
-if (!all(checksum_table$pass)) stop("PRISM上传文件checksum不一致")
+if (!all(checksum_table$pass)) stop("PRISM input checksum does not match")
 
-message("[Stage5-crossplatform] 读取GDSC与PRISM真实药敏")
+message("Reading measured GDSC and PRISM drug responses")
 gdsc <- as.data.frame(read_excel(gdsc_response_path), stringsAsFactors = FALSE)
 prism <- read.csv(prism_curve_path, check.names = FALSE)
 prism_cell <- read.csv(prism_cell_path, check.names = FALSE)
@@ -813,7 +810,7 @@ write_tsv(
   file.path(result_dir, "gdsc_prism_matched_cellline_pairs.tsv")
 )
 
-message("[Stage5-crossplatform] 计算跨平台相关")
+message("Calculating cross-platform correlations")
 summary_rows <- lapply(secondary_drugs, function(drug) {
   key <- normalize_drug(drug)
   one <- matched[matched$drug_key == key, , drop = FALSE]
@@ -930,11 +927,11 @@ writeLines(
 
 if (!all(qa$pass)) {
   stop(
-    "GDSC–PRISM跨平台QA未全部通过: ",
+    "GDSC and PRISM cross-platform checks failed: ",
     paste(qa$check[!qa$pass], collapse = ", ")
   )
 }
-message("[Stage5-crossplatform] 完成")
+message("Finished cross-platform comparisons")
 }
 
 # Purpose: Adjust the three reported drug predictions for the other drugs shared PC1.
@@ -965,7 +962,6 @@ while(!dir.exists(parent)) {
 }
 if(file.access(parent,3L)!=0L) stop("No writable searchable output parent.")
   if (check_only) return(invisible(TRUE))
-  # 以下保留研究计算正文；不在加载模块或检查配置时执行。
 
 options(stringsAsFactors = FALSE)
 output_dir <- out_dir

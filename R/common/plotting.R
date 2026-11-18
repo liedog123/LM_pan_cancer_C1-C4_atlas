@@ -1,6 +1,5 @@
 # Purpose: Shared plotting helpers; exact matching implementations only.
 # Helpers are rebound to the calling stage scope to retain original lexical lookup.
-# 仅合并实现完全相同的函数；作用域保留在各独立阶段。
 
 shared_save_figure_pair_028 <- function(plot, stem, width, height, dpi = 600L) {
     dir.create(dirname(stem), recursive = TRUE, showWarnings = FALSE)

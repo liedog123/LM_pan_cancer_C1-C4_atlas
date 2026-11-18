@@ -1,7 +1,6 @@
 # Purpose: immune states analysis stages.
 # Configuration: config/states.dcf; stage contracts: config/stages.tsv.
 # Inputs are read-only; each selected stage runs in a fresh Rscript process.
-# 保留原始统计范围、种子、输入输出及阶段边界；共用函数按阶段绑定作用域。
 
 # Purpose: Identify acidification-associated immune pathway enrichment in TCGA.
 # Source at 41670141faa1902e623bebcb725ec79e33b0b563: internal/tcga_discovery/01_build_high_low_deg.R
@@ -53,7 +52,6 @@ if (file.access(existing_parent, mode = 3L) != 0L) {
   stop("output_dir has no writable searchable existing parent.", call. = FALSE)
 }
   if (check_only) return(invisible(TRUE))
-  # 以下保留研究计算正文；不在加载模块或检查配置时执行。
 `load_named_object` <- bind_stage_helper(shared_load_named_object_026, environment())
 suppressPackageStartupMessages({
   library(limma)
@@ -71,7 +69,7 @@ for (path in c(out_dir, full_results_dir, sig_results_dir)) {
 
 cancer_types <- names(pancancer_data_list)
 for (cancer in cancer_types) {
-  message(paste("正在处理:", cancer))
+  message(paste("Processing:", cancer))
 
   # 提取当前癌种的数据
   current_data <- pancancer_data_list[[cancer]]
@@ -79,7 +77,7 @@ for (cancer in cancer_types) {
   clinical_info_full <- current_data$clinical_data
 
   if (is.null(expr_matrix_full) || is.null(clinical_info_full) || nrow(clinical_info_full) == 0 || ncol(expr_matrix_full) == 0) {
-    warning(paste("跳过", cancer, "，因为数据不完整。"))
+    warning(paste("Skipping", cancer, "because inputs are incomplete."))
     next
   }
 
@@ -87,7 +85,7 @@ for (cancer in cancer_types) {
   clinical_info <- clinical_info_full %>%
     filter(Group %in% c("High", "Low"))
   if(nrow(clinical_info) < 2 || length(unique(clinical_info$Group)) < 2) {
-    warning(paste("跳过", cancer, "，因为过滤后High/Low组样本不足。"))
+    warning(paste("Skipping", cancer, "because too few samples remain in the High and Low groups."))
     next
   }
   expr_matrix <- expr_matrix_full[, clinical_info$sample]
@@ -97,7 +95,7 @@ for (cancer in cancer_types) {
   design <- model.matrix(~ 0 + group_list)
   colnames(design) <- c("Low", "High")
 
-  message("...正在进行差异分析")
+  message("Running differential expression analysis")
   v <- voom(expr_matrix + 1, design, plot = FALSE)
   fit <- lmFit(v, design)
   contrast_matrix <- makeContrasts(High_vs_Low = High - Low, levels = design)
@@ -121,9 +119,9 @@ for (cancer in cancer_types) {
     output_path_sig <- file.path(sig_results_dir,
                                  paste0(cancer, "_DEG_significant.csv"))
     write.csv(significant_degs, file = output_path_sig, row.names = FALSE)
-    message(paste("...处理完成！找到", nrow(significant_degs), "个显著差异基因。"))
+    message(paste("Finished. Found", nrow(significant_degs), "significant differentially expressed genes."))
   } else {
-    message("...处理完成！未找到符合条件的显著差异基因。")
+    message("Finished. No genes met the differential expression criteria.")
   }
 }
 }
@@ -191,7 +189,6 @@ if (file.access(existing_parent, mode = 3L) != 0L) {
   stop("output_dir has no writable searchable existing parent.", call. = FALSE)
 }
   if (check_only) return(invisible(TRUE))
-  # 以下保留研究计算正文；不在加载模块或检查配置时执行。
 
 suppressPackageStartupMessages({
   library(fgsea)
@@ -209,22 +206,22 @@ for (path in c(output_dir, file.path(output_dir, "individual_full_results"),
 
 GSEA_PADJ_THRESHOLD <- 0.05
 
-message(paste("... 正在加载特定的 IMMPORT GMT 文件:", immport_gmt_file_path))
+message(paste("Loading ImmPort GMT file:", immport_gmt_file_path))
 
 if (!file.exists(immport_gmt_file_path)) {
-  stop(paste("错误: 无法找到指定的GMT文件:", immport_gmt_file_path))
+  stop(paste("GMT file not found:", immport_gmt_file_path))
 }
 
 # 读取指定的GMT文件
 immport_pathways_df <- read.gmt(immport_gmt_file_path)
 pathways_of_interest <- split(immport_pathways_df$gene, immport_pathways_df$term)
 
-message(paste("... 成功从", basename(immport_gmt_file_path), "加载了", length(pathways_of_interest), "个通路。"))
+message(paste("Read", basename(immport_gmt_file_path), "and loaded", length(pathways_of_interest), "pathways."))
 
 # 限制基因集大小在 [5, 500]
 pathway_sizes <- sapply(pathways_of_interest, length)
 pathways_filtered_by_size <- pathways_of_interest[pathway_sizes >= 5 & pathway_sizes <= 500]
-message(paste("... 按大小 [5, 500] 筛选后剩余:", length(pathways_filtered_by_size), "个通路。"))
+message(paste("Pathways remaining after filtering to sizes 5 through 500:", length(pathways_filtered_by_size), "pathways."))
 
 # 去冗余筛选: Jaccard相似度 <= 0.5
 genesets_to_check <- pathways_filtered_by_size
@@ -254,10 +251,10 @@ if (length(genesets_to_check) > 1) {
   final_pathways <- genesets_to_check[!names(genesets_to_check) %in% unique(pathways_to_remove)]
 } else {
   final_pathways <- genesets_to_check
-  message("... 通路数 <= 1，跳过去冗余步骤。")
+  message("Skipping redundancy filtering because at most one pathway remains.")
 }
 
-message(paste("... 去冗余后最终用于分析的基因集:", length(final_pathways), "个。"))
+message(paste("Gene sets retained after redundancy filtering:", length(final_pathways), "."))
 
 
 # ===============================
@@ -270,11 +267,11 @@ cancer_types_processed <- c()
 
 for (deg_file in deg_files) {
   cancer_name <- sub("_DEG_full_results.csv$", "", basename(deg_file))
-  message(paste("... 正在处理:", cancer_name))
+  message(paste("Processing:", cancer_name))
 
   deg_results <- read.csv(deg_file)
   if (!"t" %in% colnames(deg_results)) {
-    stop(paste("错误: 差异分析结果文件", basename(deg_file), "中缺少 't' 列。请确保差异分析脚本生成了t统计量。"))
+    stop(paste("Differential expression results file", basename(deg_file), "lacks the t statistic column."))
   }
   ranks <- deframe(select(deg_results, gene, t))
   ranks <- ranks[!is.na(ranks) & !is.na(names(ranks)) & names(ranks) != ""]
@@ -282,7 +279,7 @@ for (deg_file in deg_files) {
 
   # 检查是否有通路可供分析
   if (length(final_pathways) == 0) {
-    warning(paste("没有可供分析的通路，跳过GSEA步骤:", cancer_name))
+    warning(paste("No pathways available for GSEA. Skipping:", cancer_name))
     next
   }
 
@@ -316,7 +313,7 @@ for (deg_file in deg_files) {
 saveRDS(all_gsea_results, file = file.path(output_dir, "all_gsea_results.rds"))
 
 if (length(all_gsea_results) == 0) {
-  stop("所有癌种均未产生GSEA结果，停止后续分析。")
+  stop("GSEA returned no results across cancer types.")
 }
 }
 
@@ -385,7 +382,6 @@ if (file.access(existing_parent, mode = 3L) != 0L) {
   stop("output_dir has no writable searchable existing parent.", call. = FALSE)
 }
   if (check_only) return(invisible(TRUE))
-  # 以下保留研究计算正文；不在加载模块或检查配置时执行。
 
 suppressPackageStartupMessages({
   library(dplyr)
@@ -421,10 +417,10 @@ gsea_files <- list.files(
   full.names = TRUE
 )
 if (length(gsea_files) == 0) {
-  stop("未找到每癌种 GSEA 结果文件。")
+  stop("No cancer-specific GSEA results files found.")
 }
 
-message("读取每癌种 GSEA 结果...")
+message("Reading cancer-specific GSEA results")
 gsea_df <- map_dfr(gsea_files, function(f) {
   cancer <- sub("_GSEA_full_results\\.csv$", "", basename(f))
   read.csv(f, check.names = FALSE) %>%
@@ -432,7 +428,7 @@ gsea_df <- map_dfr(gsea_files, function(f) {
 })
 
 n_cancers <- length(unique(gsea_df$cancer))
-message("GSEA 癌种数: ", n_cancers)
+message("Cancer types with GSEA results: ", n_cancers)
 
 select_pathways_one_direction <- function(direction_label, direction_filter) {
   sig_df <- gsea_df %>%
@@ -476,7 +472,7 @@ selected_pathways <- bind_rows(high_res$selected_df, low_res$selected_df) %>%
 write_tsv(all_vote_df, file.path(out_dir, "all_pathway_votes_original_like.tsv"))
 write_tsv(selected_pathways, file.path(out_dir, "selected_core_minor_pathways_original_like.tsv"))
 
-message("构建 pathway-level stable leading-edge gene set...")
+message("Building stable leading-edge gene sets by pathway")
 sig_all <- bind_rows(high_res$sig_df, low_res$sig_df)
 gene_set_rows <- list()
 gene_set_summary <- selected_pathways %>%
@@ -599,7 +595,6 @@ if (file.access(existing_parent, mode = 3L) != 0L) {
   stop("output_dir has no writable searchable existing parent.", call. = FALSE)
 }
   if (check_only) return(invisible(TRUE))
-  # 以下保留研究计算正文；不在加载模块或检查配置时执行。
 
 suppressPackageStartupMessages({
   library(dplyr)
@@ -624,7 +619,7 @@ required_files <- c(
 )
 missing_files <- required_files[!file.exists(required_files)]
 if (length(missing_files) > 0) {
-  stop("缺失输入文件:\n", paste(missing_files, collapse = "\n"))
+  stop("Missing input files:\n", paste(missing_files, collapse = "\n"))
 }
 
 strict_recurrent_cutoff <- 0.80
@@ -745,7 +740,7 @@ missing_expected_pathways <- setdiff(expected_pathways, selected_strict$pathway)
 if (length(unexpected_pathways) > 0 || length(missing_expected_pathways) > 0) {
   stop(
     paste0(
-      "严格 0.80 结果与预期 12 条 pathway 不一致。\nUnexpected: ",
+      "The 0.80 rule did not recover the 12 expected pathways.\nUnexpected: ",
       paste(unexpected_pathways, collapse = "; "),
       "\nMissing: ",
       paste(missing_expected_pathways, collapse = "; ")
@@ -921,7 +916,6 @@ if (file.access(existing_parent, mode = 3L) != 0L) {
   stop("output_dir has no writable searchable existing parent.", call. = FALSE)
 }
   if (check_only) return(invisible(TRUE))
-  # 以下保留研究计算正文；不在加载模块或检查配置时执行。
 
 suppressPackageStartupMessages({
   library(dplyr)
@@ -981,7 +975,7 @@ if (is_test && length(cancers_arg) == 0) {
 }
 selected_cancers <- intersect(selected_cancers, names(pancancer_data_list))
 if (length(selected_cancers) == 0) {
-  stop("没有可处理的癌种。")
+  stop("No eligible cancer types.")
 }
 
 message("Cancers to process: ", paste(selected_cancers, collapse = ", "))
@@ -1031,13 +1025,13 @@ for (cancer in selected_cancers) {
   clinical_data <- current_data$clinical_data
 
   if (is.null(expr_matrix) || is.null(acid_scores) || is.null(clinical_data)) {
-    stop("癌种 ", cancer, " 缺失 expression_data、acid_scores 或 clinical_data。")
+    stop("Cancer type ", cancer, " lacks expression_data, acid_scores or clinical_data.")
   }
   if (!"sample" %in% colnames(clinical_data)) {
-    stop("癌种 ", cancer, " 的 clinical_data 缺失 sample 列。")
+    stop("Cancer type ", cancer, " clinical_data lacks the sample column.")
   }
   if (!"Group" %in% colnames(clinical_data)) {
-    stop("癌种 ", cancer, " 的 clinical_data 缺失 Group 列，无法定义 AG。")
+    stop("Cancer type ", cancer, " clinical_data lacks the Group column required for AG assignment.")
   }
 
   common_samples <- Reduce(
@@ -1045,7 +1039,7 @@ for (cancer in selected_cancers) {
     list(colnames(expr_matrix), colnames(acid_scores), clinical_data$sample)
   )
   if (length(common_samples) < 10) {
-    stop("癌种 ", cancer, " 共同样本数 < 10。")
+    stop("Cancer type ", cancer, " has fewer than 10 shared samples.")
   }
 
   clinical_use <- clinical_data %>%
@@ -1058,7 +1052,7 @@ for (cancer in selected_cancers) {
   names(acid_values) <- ordered_samples
 
   if (any(is.na(acid_values))) {
-    stop("癌种 ", cancer, " 的 Acid_Score 存在 NA。")
+    stop("Cancer type ", cancer, " has missing Acid_Score values.")
   }
 
   expr_genes <- rownames(expr_use)
@@ -1084,7 +1078,7 @@ for (cancer in selected_cancers) {
   zero_coverage_features <- names(gene_sets_present)[lengths(gene_sets_present) == 0]
   if (length(zero_coverage_features) > 0) {
     stop(
-      "癌种 ", cancer, " 存在 gene set 完全无覆盖: ",
+      "Cancer type ", cancer, " has gene sets with no coverage: ",
       paste(zero_coverage_features, collapse = ", ")
     )
   }
@@ -1108,7 +1102,7 @@ for (cancer in selected_cancers) {
 
   unknown_groups <- setdiff(unique(score_df$Acid_Group), names(ag_map))
   if (length(unknown_groups) > 0) {
-    stop("癌种 ", cancer, " 出现未知 Acid_Group: ", paste(unknown_groups, collapse = ", "))
+    stop("Cancer type ", cancer, " has an unknown Acid_Group: ", paste(unknown_groups, collapse = ", "))
   }
 
   score_list[[cancer]] <- score_df
@@ -1207,13 +1201,13 @@ label_df <- score_df_all %>%
   )
 
 if (any(is.na(label_df$AG))) {
-  stop("AG 映射失败，存在未分配样本。")
+  stop("AG mapping left some samples unassigned.")
 }
 if (any(is.na(label_df$IG))) {
-  stop("IG 映射失败，存在未分配样本。")
+  stop("IG mapping left some samples unassigned.")
 }
 if (any(is.na(label_df$C_subtype))) {
-  stop("C_subtype 映射失败，存在未分配 AGIG。")
+  stop("Some AGIG groups could not be mapped to C_subtype.")
 }
 
 label_df <- label_df %>%
@@ -1385,7 +1379,6 @@ if (file.access(existing_parent, mode = 3L) != 0L) {
   stop("output_dir has no writable searchable existing parent.", call. = FALSE)
 }
   if (check_only) return(invisible(TRUE))
-  # 以下保留研究计算正文；不在加载模块或检查配置时执行。
 
 suppressPackageStartupMessages({
   library(dplyr)
@@ -1622,7 +1615,7 @@ labels <- read_csv(label_file, show_col_types = FALSE)
 required_cols <- c("Sample", "Cancer", "Acid_Score", "AG", "IG", "AGIG", "C_subtype", "C_label", feature_ids)
 missing_cols <- setdiff(required_cols, names(labels))
 if (length(missing_cols) > 0) {
-  stop("标签表缺失必要列: ", paste(missing_cols, collapse = ", "))
+  stop("Label table lacks required columns: ", paste(missing_cols, collapse = ", "))
 }
 
 labels <- labels %>%
@@ -1659,7 +1652,7 @@ axis_sample_scores <- labels %>%
   left_join(feature_z_df, by = c("Sample", "Cancer", "C_subtype"))
 write_tsv(axis_sample_scores, file.path(out_dir, "c1c4_axis_sample_scores.tsv.gz"))
 
-message("[1/4] 样本量与状态中心")
+message("[1/4] Sample counts and state centres")
 counts_by_cancer <- labels %>%
   count(Cancer, C_subtype, name = "n") %>%
   complete(Cancer, C_subtype = factor(c_levels, levels = c_levels), fill = list(n = 0)) %>%
@@ -1703,13 +1696,13 @@ centroids_equalweight <- centroids_by_cancer %>%
   arrange(C_subtype)
 write_tsv(centroids_equalweight, file.path(out_dir, "c1c4_state_centroids_equalweight.tsv"))
 
-message("[2/4] Acid Score 统计")
+message("[2/4] Acid Score statistics")
 acid_results <- write_metric_set(labels, "Acid_Score_z", "acid_score_z")
 
-message("[3/4] LM12 inflammatory-remodeling axis 统计")
+message("[3/4] LM12 inflammatory remodelling axis statistics")
 inflammatory_results <- write_metric_set(labels, "LM12_inflammatory_axis_z", "lm12_inflammatory_axis_z")
 
-message("[4/4] 12 个 LM-Imm feature 统计")
+message("[4/4] Statistics for 12 LM-Imm features")
 feature_long <- labels %>%
   select(Sample, Cancer, C_subtype, C_label, all_of(feature_ids)) %>%
   pivot_longer(cols = all_of(feature_ids), names_to = "feature_id", values_to = "value") %>%
@@ -1859,7 +1852,6 @@ if (file.access(existing_parent, mode = 3L) != 0L) {
   stop("output_dir has no writable searchable existing parent.", call. = FALSE)
 }
   if (check_only) return(invisible(TRUE))
-  # 以下保留研究计算正文；不在加载模块或检查配置时执行。
 
 suppressPackageStartupMessages({
   library(dplyr)
@@ -1877,7 +1869,7 @@ created_at <- format(Sys.time(), "%Y-%m-%d %H:%M:%S")
 required_files <- c(label_01_file, axis_score_file, feature_metadata_file)
 missing_files <- required_files[!file.exists(required_files)]
 if (length(missing_files) > 0) {
-  stop("缺失输入文件:\n", paste(missing_files, collapse = "\n"))
+  stop("Missing input files:\n", paste(missing_files, collapse = "\n"))
 }
 
 c_levels <- c("C1", "C2", "C3", "C4")
@@ -1937,17 +1929,17 @@ required_axis_cols <- c(
 missing_01_cols <- setdiff(required_01_cols, names(labels_01))
 missing_axis_cols <- setdiff(required_axis_cols, names(axis_scores))
 if (length(missing_01_cols) > 0) {
-  stop("01 标签表缺失必要列: ", paste(missing_01_cols, collapse = ", "))
+  stop("Stage 01 label table lacks required columns: ", paste(missing_01_cols, collapse = ", "))
 }
 if (length(missing_axis_cols) > 0) {
-  stop("02 轴得分表缺失必要列: ", paste(missing_axis_cols, collapse = ", "))
+  stop("Stage 02 axis score table lacks required columns: ", paste(missing_axis_cols, collapse = ", "))
 }
 
-message("[1/5] 输入一致性校验")
+message("[1/5] Checking input consistency")
 dup_01 <- labels_01 %>% count(Sample, Cancer) %>% filter(n > 1)
 dup_axis <- axis_scores %>% count(Sample, Cancer) %>% filter(n > 1)
 if (nrow(dup_01) > 0 || nrow(dup_axis) > 0) {
-  stop("存在重复 Sample-Cancer 键，无法冻结 canonical label。")
+  stop("Duplicate Sample-Cancer keys in canonical labels.")
 }
 
 compare_cols <- c("AG", "IG", "AGIG", "C_subtype")
@@ -1960,23 +1952,23 @@ joined_check <- labels_01 %>%
   )
 
 if (nrow(joined_check) != nrow(labels_01) || nrow(joined_check) != nrow(axis_scores)) {
-  stop("01 标签表和 02 轴得分表的 Sample-Cancer 键不完全一致。")
+  stop("Stage 01 labels and stage 02 axis scores have different Sample-Cancer keys.")
 }
 
 for (col in compare_cols) {
   mismatch_n <- sum(joined_check[[paste0(col, "_01")]] != joined_check[[paste0(col, "_axis")]], na.rm = TRUE)
   if (mismatch_n > 0) {
-    stop("01 与 02 的 ", col, " 不一致，mismatch_n = ", mismatch_n)
+    stop("Stages 01 and 02 disagree on ", col, "; mismatch_n = ", mismatch_n)
   }
 }
 
 mapped_c <- unname(c_map[labels_01$AGIG])
 if (any(is.na(mapped_c)) || any(mapped_c != labels_01$C_subtype)) {
   bad <- labels_01 %>% filter(is.na(mapped_c) | mapped_c != C_subtype) %>% distinct(AGIG, C_subtype)
-  stop("AGIG -> C_subtype 确定性映射校验失败:\n", paste(capture.output(print(bad)), collapse = "\n"))
+  stop("AGIG to C_subtype mapping failed validation:\n", paste(capture.output(print(bad)), collapse = "\n"))
 }
 
-message("[2/5] 构建 canonical full/minimal label 表")
+message("[2/5] Building full and minimal canonical label tables")
 metadata_cols <- c(
   "Sample", "Cancer", "Acid_Group", "AG_Label", "IG2_raw_cluster",
   "IG_Label", "immune_rank_within_cancer"
@@ -2043,7 +2035,7 @@ canonical_minimal <- canonical_labels %>%
     LM12_inflammatory_axis_z
   )
 
-message("[3/5] 生成样本量和字典")
+message("[3/5] Summarising sample counts and building the dictionary")
 counts_long <- canonical_labels %>%
   count(Cancer, C_subtype, C_label, name = "n_samples") %>%
   complete(
@@ -2101,7 +2093,7 @@ subtype_dictionary <- tribble(
   "C_subtype", "C4", "low_acid__low_inflammatory_remodeling", "Low acid plus low inflammatory-remodeling program", "C4 = AG3_IG2", "Primary endpoint contrast with C1."
 )
 
-message("[4/5] 写出冻结文件")
+message("[4/5] Writing output files")
 full_csv <- file.path(out_dir, "final_ag3ig2_c1c4_subtype_labels.csv")
 minimal_csv <- file.path(out_dir, "final_ag3ig2_c1c4_subtype_labels_minimal.csv")
 rdata_file <- file.path(out_dir, "final_ag3ig2_c1c4_subtype_labels.Rdata")
@@ -2185,7 +2177,7 @@ manifest <- tibble(
 )
 write_tsv(manifest, manifest_file)
 
-message("[5/5] 输出校验和运行摘要")
+message("[5/5] Writing checksums and the run summary")
 output_files <- c(
   full_csv,
   minimal_csv,
@@ -2306,7 +2298,6 @@ if (file.access(existing_parent, mode = 3L) != 0L) {
   stop("output_dir has no writable searchable existing parent.", call. = FALSE)
 }
   if (check_only) return(invisible(TRUE))
-  # 以下保留研究计算正文；不在加载模块或检查配置时执行。
 `load_named_object` <- bind_stage_helper(shared_load_named_object_026, environment())
 suppressPackageStartupMessages({
   library(data.table)
@@ -2494,7 +2485,7 @@ calc_coverage_tables <- function(cohort, expr_mat, acid_genes, lm_imm_12_manifes
 
 final_selected_genes <- load_named_object(acid_gene_file, "final_selected_genes")
 if (!exists("final_selected_genes")) {
-  stop("final_selected_genes.rdata 中未找到 final_selected_genes。")
+  stop("final_selected_genes.rdata lacks final_selected_genes.")
 }
 acid_genes <- unique(as.character(final_selected_genes$Gene))
 
@@ -2607,7 +2598,7 @@ write.table(
   quote = FALSE
 )
 
-message("外部 GEO score matrix 已保存到: ", out_dir)
+message("Saved the external GEO score matrix to: ", out_dir)
 }
 
 # Purpose: Score external bulk cohorts and test the fixed LM12 pathway enrichment.
@@ -2685,7 +2676,6 @@ if (file.access(existing_parent, mode = 3L) != 0L) {
   stop("output_dir has no writable searchable existing parent.", call. = FALSE)
 }
   if (check_only) return(invisible(TRUE))
-  # 以下保留研究计算正文；不在加载模块或检查配置时执行。
 
 suppressPackageStartupMessages({
   library(data.table)
@@ -2770,7 +2760,7 @@ if (
     anyDuplicated(manifest_df$feature_id) > 0 ||
     !all(manifest_df$display_order == seq_len(12))
 ) {
-  stop("LM12 manifest必须为12条唯一feature且display_order严格为1..12。")
+  stop("Expected 12 unique LM12 features with display_order from 1 to 12.")
 }
 
 lm12_gene_sets <- split(gene_long_df$gene, gene_long_df$feature_id)
@@ -2803,7 +2793,7 @@ run_one_analysis <- function(cohort, expr_log2, score_df, analysis_set) {
     transmute(Gene, logFC, AveExpr, moderated_t = t, P_Value = P.Value, FDR = adj.P.Val, B) %>%
     filter(nzchar(Gene), is.finite(moderated_t)) %>%
     arrange(desc(moderated_t), Gene)
-  if (anyDuplicated(rank_df$Gene) > 0) stop(cohort, ": ranked genes存在重复。")
+  if (anyDuplicated(rank_df$Gene) > 0) stop(cohort, ": duplicate ranked genes.")
   ranks <- rank_df$moderated_t
   names(ranks) <- rank_df$Gene
   ranks <- sort(ranks, decreasing = TRUE)
@@ -2849,7 +2839,7 @@ run_one_analysis <- function(cohort, expr_log2, score_df, analysis_set) {
     arrange(display_order)
 
   if (nrow(result_df) != 12 || any(!is.finite(result_df$NES))) {
-    stop(cohort, " / ", analysis_set, ": 未产生12条有限NES结果。")
+    stop(cohort, " / ", analysis_set, ": expected 12 finite NES values.")
   }
 
   prefix <- paste0(cohort, "_lm12_gene_level_gsea", ifelse(analysis_set == "primary", "", paste0("_", analysis_set)))
@@ -2881,7 +2871,7 @@ qa_rows <- list()
 sensitivity_results <- list()
 
 for (cohort in names(expr_file_map)) {
-  message("读取并处理: ", cohort)
+  message("Reading and processing: ", cohort)
   expr_mat <- expr_loader_map[[cohort]](expr_file_map[[cohort]])
   expr_log2 <- log2(pmax(expr_mat, 0) + 1)
   rm(expr_mat)
@@ -2940,7 +2930,7 @@ if (
     anyDuplicated(combined_primary[c("Cohort", "feature_id")]) > 0 ||
     !all(combined_qa$Pathway_N == 12)
 ) {
-  stop("三队列LM12 GSEA最终QA失败。")
+  stop("LM12 GSEA across the three cohorts failed validation.")
 }
 
 write_tsv(combined_primary, file.path(out_dir, "external_lm_imm_12_gene_level_gsea_results.tsv"))
@@ -2950,8 +2940,8 @@ if (length(sensitivity_results) > 0) {
 }
 writeLines(capture.output(sessionInfo()), file.path(out_dir, "external_lm_imm_12_gene_level_gsea_sessionInfo.txt"))
 
-message("外部LM12 gene-level GSEA完成。")
-message("主分析结果: ", nrow(combined_primary), " rows")
+message("Finished gene-level GSEA for external LM12 cohorts.")
+message("Primary results: ", nrow(combined_primary), " rows")
 message(paste0(combined_qa$Cohort, "/", combined_qa$analysis_set, ": n=", combined_qa$Sample_N, ", direction=", combined_qa$Direction_Consistent_N, "/12, FDR<0.05=", combined_qa$FDR_lt_0_05_N, collapse = "\n"))
-message("输出目录: ", out_dir)
+message("Output directory: ", out_dir)
 }

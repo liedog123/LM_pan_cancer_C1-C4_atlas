@@ -1,7 +1,6 @@
 # Purpose: melanoma pseudobulk analysis stages.
 # Configuration: config/single_cell.dcf; stage contracts: config/stages.tsv.
 # Inputs are read-only; each selected stage runs in a fresh Rscript process.
-# 保留原始统计范围、种子、输入输出及阶段边界；共用函数按阶段绑定作用域。
 
 # Purpose: Fit melanoma patient-level pseudobulk comparisons and programme enrichment.
 # Source at 41670141faa1902e623bebcb725ec79e33b0b563: internal/single_cell/14_run_melanoma_pseudobulk_programs.R
@@ -29,7 +28,6 @@ while(!dir.exists(parent)) {
 }
 if(file.access(parent,3L)!=0L) stop("No writable searchable output parent.")
   if (check_only) return(invisible(TRUE))
-  # 以下保留研究计算正文；不在加载模块或检查配置时执行。
 
 # ---- Retained source body; only documented path/read adapters ----
 cfg_paths <- paths
@@ -343,7 +341,6 @@ while(!dir.exists(parent)) {
 }
 if(file.access(parent,3L)!=0L) stop("No writable searchable output parent.")
   if (check_only) return(invisible(TRUE))
-  # 以下保留研究计算正文；不在加载模块或检查配置时执行。
 `relocate_input` <- bind_stage_helper(shared_relocate_input_032, environment())
 
 cfg_paths <- paths

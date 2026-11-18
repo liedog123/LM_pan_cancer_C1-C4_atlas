@@ -1,7 +1,6 @@
 # Purpose: icb analysis stages.
 # Configuration: config/icb.dcf; stage contracts: config/stages.tsv.
 # Inputs are read-only; each selected stage runs in a fresh Rscript process.
-# 保留原始统计范围、种子、输入输出及阶段边界；共用函数按阶段绑定作用域。
 
 # Purpose: Assign pretreatment states and evaluate ICB outcomes in Riaz, Gide and Braun.
 # Source at 41670141faa1902e623bebcb725ec79e33b0b563: internal/icb/01_prepare_riaz_gide.R
@@ -29,10 +28,8 @@ while(!dir.exists(parent)) {
 }
 if(file.access(parent,3L)!=0L) stop("No writable searchable output parent.")
   if (check_only) return(invisible(TRUE))
-  # 以下保留研究计算正文；不在加载模块或检查配置时执行。
 
 cfg_paths <- paths
-# 普通运行才创建独立输出；检查模式已退出。
 dir.create(unname(cfg_paths["output_dir"]), recursive = TRUE, showWarnings = FALSE)
 
 # ---- Retained complete source body; documented path/message substitutions only ----
@@ -178,10 +175,8 @@ while(!dir.exists(parent)) {
 }
 if(file.access(parent,3L)!=0L) stop("No writable searchable output parent.")
   if (check_only) return(invisible(TRUE))
-  # 以下保留研究计算正文；不在加载模块或检查配置时执行。
 
 cfg_paths <- paths
-# 普通运行才创建独立输出；检查模式已退出。
 dir.create(unname(cfg_paths["output_dir"]), recursive = TRUE, showWarnings = FALSE)
 
 # ---- Retained complete source body; documented path/message substitutions only ----
@@ -334,7 +329,6 @@ while(!dir.exists(parent)) {
 }
 if(file.access(parent,3L)!=0L) stop("No writable searchable output parent.")
   if (check_only) return(invisible(TRUE))
-  # 以下保留研究计算正文；不在加载模块或检查配置时执行。
 
 cfg_paths <- paths
 # 普通执行才建立独立空输出目录。
@@ -570,7 +564,6 @@ while(!dir.exists(parent)) {
 }
 if(file.access(parent,3L)!=0L) stop("No writable searchable output parent.")
   if (check_only) return(invisible(TRUE))
-  # 以下保留研究计算正文；不在加载模块或检查配置时执行。
 
 cfg_paths <- paths
 # 普通执行才建立独立空输出目录。
@@ -788,7 +781,6 @@ if(file.access(parent,3L)!=0L) stop("No writable searchable output parent.")
 if(file.exists(cfg_out_dir) || dir.exists(cfg_out_dir)) stop("Integration output must be absent.")
 if(!dir.exists(dirname(cfg_out_dir))) stop("Integration output parent must already exist.")
   if (check_only) return(invisible(TRUE))
-  # 以下保留研究计算正文；不在加载模块或检查配置时执行。
 
 cfg_paths <- paths
 
@@ -946,7 +938,6 @@ while(!dir.exists(parent)) {
 }
 if(file.access(parent,3L)!=0L) stop("No writable searchable output parent.")
   if (check_only) return(invisible(TRUE))
-  # 以下保留研究计算正文；不在加载模块或检查配置时执行。
 
 cfg_paths <- paths
 # 普通运行才创建独立空输出；检查模式已退出。
@@ -1293,7 +1284,6 @@ while(!dir.exists(parent)) {
 }
 if(file.access(parent,3L)!=0L) stop("No writable searchable output parent.")
   if (check_only) return(invisible(TRUE))
-  # 以下保留研究计算正文；不在加载模块或检查配置时执行。
 
 cfg_paths <- paths
 # 普通运行才创建独立空输出；检查模式已退出。
@@ -1484,7 +1474,6 @@ while(!dir.exists(parent)) {
 }
 if(file.access(parent,3L)!=0L) stop("No writable searchable output parent.")
   if (check_only) return(invisible(TRUE))
-  # 以下保留研究计算正文；不在加载模块或检查配置时执行。
 
 cfg_paths <- paths
 # 普通运行才创建独立空输出；检查模式已退出。

@@ -1,7 +1,6 @@
 # Purpose: cd8 response analysis stages.
 # Configuration: config/cd8.dcf; stage contracts: config/stages.tsv.
 # Inputs are read-only; each selected stage runs in a fresh Rscript process.
-# 保留原始统计范围、种子、输入输出及阶段边界；共用函数按阶段绑定作用域。
 
 # Purpose: Prepare CD8 sample metadata, filtered expression and PCA summaries.
 # Source at 41670141faa1902e623bebcb725ec79e33b0b563: internal/cd8_perturbation/01_qc_and_pca.R
@@ -29,7 +28,6 @@ while(!dir.exists(parent)) {
 }
 if(file.access(parent,3L)!=0L) stop("No writable searchable output parent.")
   if (check_only) return(invisible(TRUE))
-  # 以下保留研究计算正文；不在加载模块或检查配置时执行。
 
 # ---- Retained complete source body; CLI/path substitutions only ----
 #!/usr/bin/env Rscript
@@ -42,18 +40,18 @@ dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
 `write_tsv` <- bind_stage_helper(shared_write_tsv_053, environment())
 `stop_if` <- bind_stage_helper(shared_stop_if_004, environment())
 
-stop_if(!requireNamespace("edgeR", quietly = TRUE), "R 包 edgeR 未安装。")
+stop_if(!requireNamespace("edgeR", quietly = TRUE), "The edgeR package is required.")
 
 e <- new.env(parent = emptyenv())
-stop_if(!file.exists(input_file), paste("输入文件不存在:", input_file))
+stop_if(!file.exists(input_file), paste("Input file not found:", input_file))
 load(input_file, envir = e)
 objects <- ls(e, all.names = TRUE)
 stop_if(!all(c("count", "sample_anno") %in% objects),
-        "RData 必须同时包含 count 和 sample_anno。")
+        "RData must contain both count and sample_anno.")
 count <- get("count", envir = e)
 sample_anno <- get("sample_anno", envir = e)
 stop_if(!identical(colnames(count), rownames(sample_anno)),
-        "count 列名与 sample_anno 行名不一致。")
+        "Count matrix columns do not match sample_anno rows.")
 
 anno <- sample_anno[colnames(count), c("Donor", "Treatment", "Time"), drop = FALSE]
 anno$SampleID <- rownames(anno)
@@ -63,20 +61,20 @@ fa$Donor <- factor(as.character(fa$Donor))
 fa$Treatment <- factor(as.character(fa$Treatment), levels = c("NC", "HCl", "LA"))
 time_levels <- c("1h", "6h", "24h", "48h")
 stop_if(!all(as.character(fa$Time) %in% time_levels),
-        "发现未登记的 factorial Time 水平。")
+        "Unexpected Time level in the factorial design.")
 fa$Time <- factor(as.character(fa$Time), levels = time_levels)
 stop_if(anyNA(fa$Donor) || anyNA(fa$Treatment) || anyNA(fa$Time),
-        "factorial 设计因子包含 NA。")
+        "Missing values in factorial design factors.")
 
 design <- stats::model.matrix(~ Donor + Time + Treatment + Time:Treatment, data = fa)
 design_rank <- qr(design)$rank
 design_full_rank <- design_rank == ncol(design)
-stop_if(!design_full_rank, "factorial 设计矩阵不满秩，停止 QC/PCA。")
+stop_if(!design_full_rank, "The factorial design matrix is rank deficient.")
 
 # 先进行 count-aware 过滤和 TMM 标准化，再用于样本结构 QC。
 dge <- edgeR::DGEList(counts = count[, fa$SampleID, drop = FALSE], samples = fa)
 keep <- edgeR::filterByExpr(dge, design = design)
-stop_if(sum(keep) < 1000L, "过滤后基因数过少，停止 QC/PCA。")
+stop_if(sum(keep) < 1000L, "Too few genes remain after filtering for QC and PCA.")
 dge <- dge[keep, , keep.lib.sizes = FALSE]
 dge <- edgeR::calcNormFactors(dge, method = "TMM")
 log_cpm <- edgeR::cpm(dge, log = TRUE, prior.count = 2)
@@ -215,7 +213,6 @@ while(!dir.exists(parent)) {
 }
 if(file.access(parent,3L)!=0L) stop("No writable searchable output parent.")
   if (check_only) return(invisible(TRUE))
-  # 以下保留研究计算正文；不在加载模块或检查配置时执行。
 
 # ---- Retained complete source body; CLI/path substitutions only ----
 #!/usr/bin/env Rscript
@@ -228,17 +225,17 @@ dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
 `write_tsv` <- bind_stage_helper(shared_write_tsv_053, environment())
 `stop_if` <- bind_stage_helper(shared_stop_if_004, environment())
 
-stop_if(!requireNamespace("edgeR", quietly = TRUE), "R 包 edgeR 未安装。")
+stop_if(!requireNamespace("edgeR", quietly = TRUE), "The edgeR package is required.")
 
 e <- new.env(parent = emptyenv())
-stop_if(!file.exists(input_file), paste("输入文件不存在:", input_file))
+stop_if(!file.exists(input_file), paste("Input file not found:", input_file))
 load(input_file, envir = e)
 stop_if(!all(c("count", "sample_anno") %in% ls(e, all.names = TRUE)),
-        "RData 必须同时包含 count 和 sample_anno。")
+        "RData must contain both count and sample_anno.")
 count <- get("count", envir = e)
 sample_anno <- get("sample_anno", envir = e)
 stop_if(!identical(colnames(count), rownames(sample_anno)),
-        "count 列名与 sample_anno 行名不一致。")
+        "Count matrix columns do not match sample_anno rows.")
 
 anno <- sample_anno[colnames(count), c("Donor", "Treatment", "Time"), drop = FALSE]
 anno$SampleID <- rownames(anno)
@@ -248,19 +245,19 @@ fa$Donor <- factor(as.character(fa$Donor))
 fa$Treatment <- factor(as.character(fa$Treatment), levels = c("NC", "HCl", "LA"))
 time_levels <- c("1h", "6h", "24h", "48h")
 stop_if(!all(as.character(fa$Time) %in% time_levels),
-        "发现未登记的 factorial Time 水平。")
+        "Unexpected Time level in the factorial design.")
 fa$Time <- factor(as.character(fa$Time), levels = time_levels)
 stop_if(anyNA(fa$Donor) || anyNA(fa$Treatment) || anyNA(fa$Time),
-        "factorial 设计因子包含 NA。")
+        "Missing values in factorial design factors.")
 
 design <- stats::model.matrix(~ Donor + Time + Treatment + Time:Treatment, data = fa)
 colnames(design) <- make.unique(colnames(design))
 design_rank <- qr(design)$rank
-stop_if(design_rank != ncol(design), "差异模型设计矩阵不满秩。")
+stop_if(design_rank != ncol(design), "The differential expression design matrix is rank deficient.")
 
 dge <- edgeR::DGEList(counts = count[, fa$SampleID, drop = FALSE], samples = fa)
 keep <- edgeR::filterByExpr(dge, design = design)
-stop_if(sum(keep) < 1000L, "过滤后基因数过少。")
+stop_if(sum(keep) < 1000L, "Too few genes remain after filtering.")
 dge <- dge[keep, , keep.lib.sizes = FALSE]
 dge <- edgeR::calcNormFactors(dge, method = "TMM")
 dge <- edgeR::estimateDisp(dge, design, robust = TRUE)
@@ -272,7 +269,7 @@ find_coef <- function(term) {
   if (length(hit) != 1L) {
     hit <- which(coef_names %in% c(term, sub(":", ":", term, fixed = TRUE)))
   }
-  stop_if(length(hit) != 1L, paste("找不到唯一模型系数:", term))
+  stop_if(length(hit) != 1L, paste("Expected a unique model coefficient:", term))
   hit
 }
 
@@ -287,7 +284,7 @@ contrast_vector <- function(left, right, time) {
         paste0("Treatment", treatment, ":Time", time)
       )
       hit <- which(coef_names %in% interaction_terms)
-      stop_if(length(hit) != 1L, paste("找不到时间交互项:", paste(interaction_terms, collapse = "/")))
+      stop_if(length(hit) != 1L, paste("Time interaction term not found:", paste(interaction_terms, collapse = "/")))
       v[hit] <<- v[hit] + sign
     }
   }
@@ -343,7 +340,7 @@ for (i in seq_len(nrow(contrast_specs))) {
 }
 
 interaction_terms <- grep("^Time.*:Treatment|^Treatment.*:Time", coef_names)
-stop_if(length(interaction_terms) != 6L, "时间×处理交互项数量不是预期的 6。")
+stop_if(length(interaction_terms) != 6L, "Expected six time-by-treatment interaction terms.")
 interaction_test <- edgeR::glmQLFTest(fit, coef = interaction_terms)
 interaction_result <- as.data.frame(edgeR::topTags(interaction_test, n = Inf, sort.by = "none")$table,
                                     stringsAsFactors = FALSE)
@@ -414,7 +411,6 @@ while(!dir.exists(parent)) {
 }
 if(file.access(parent,3L)!=0L) stop("No writable searchable output parent.")
   if (check_only) return(invisible(TRUE))
-  # 以下保留研究计算正文；不在加载模块或检查配置时执行。
 
 cfg_paths <- paths
 
@@ -1130,7 +1126,6 @@ while(!dir.exists(parent)) {
 }
 if(file.access(parent,3L)!=0L) stop("No writable searchable output parent.")
   if (check_only) return(invisible(TRUE))
-  # 以下保留研究计算正文；不在加载模块或检查配置时执行。
 
 cfg_paths <- paths
 

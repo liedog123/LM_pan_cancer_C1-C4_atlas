@@ -1,7 +1,6 @@
 # Purpose: signature acid analysis stages.
 # Configuration: config/states.dcf; stage contracts: config/stages.tsv.
 # Inputs are read-only; each selected stage runs in a fresh Rscript process.
-# 保留原始统计范围、种子、输入输出及阶段边界；共用函数按阶段绑定作用域。
 
 # Purpose: Select the nine-gene lactate-associated signature using the adopted multi-cancer filters.
 # Source at 41670141faa1902e623bebcb725ec79e33b0b563: internal/signature_selection/01_select_signature_all_sample.R
@@ -69,7 +68,6 @@ if (file.access(existing_parent, mode = 3L) != 0L) {
   stop("output_dir has no writable searchable existing parent.", call. = FALSE)
 }
   if (check_only) return(invisible(TRUE))
-  # 以下保留研究计算正文；不在加载模块或检查配置时执行。
 
 script_name <- "01_select_signature_all_sample.R"
 start_time <- Sys.time()
@@ -499,7 +497,6 @@ if (file.access(existing_parent, mode = 3L) != 0L) {
   stop("output_dir has no writable searchable existing parent.", call. = FALSE)
 }
   if (check_only) return(invisible(TRUE))
-  # 以下保留研究计算正文；不在加载模块或检查配置时执行。
 
 # Preserve the source raw TPM and complete TPM/score sample intersection.
 if (!dir.create(out_dir, recursive = TRUE, showWarnings = FALSE) && !dir.exists(out_dir)) {
@@ -629,7 +626,6 @@ if (file.access(existing_parent, mode = 3L) != 0L) {
   stop("output_dir has no writable searchable existing parent.", call. = FALSE)
 }
   if (check_only) return(invisible(TRUE))
-  # 以下保留研究计算正文；不在加载模块或检查配置时执行。
 
 # Preserve the source raw TPM and complete TPM/score sample intersection.
 if (!dir.create(out_dir, recursive = TRUE, showWarnings = FALSE) && !dir.exists(out_dir)) {
@@ -769,7 +765,6 @@ if (file.access(existing_parent, mode = 3L) != 0L) {
   stop("output_dir has no writable searchable existing parent.", call. = FALSE)
 }
   if (check_only) return(invisible(TRUE))
-  # 以下保留研究计算正文；不在加载模块或检查配置时执行。
 `load_named_object` <- bind_stage_helper(shared_load_named_object_027, environment())
 suppressPackageStartupMessages({
   library(GSVA)
@@ -920,7 +915,6 @@ if (file.access(existing_parent, mode = 3L) != 0L) {
   stop("output_dir has no writable searchable existing parent.", call. = FALSE)
 }
   if (check_only) return(invisible(TRUE))
-  # 以下保留研究计算正文；不在加载模块或检查配置时执行。
 `load_named_object` <- bind_stage_helper(shared_load_named_object_027, environment())
 suppressPackageStartupMessages({
   library(dplyr)
@@ -1105,7 +1099,6 @@ if (file.access(existing_parent, mode = 3L) != 0L) {
   stop("output_dir has no writable searchable existing parent.", call. = FALSE)
 }
   if (check_only) return(invisible(TRUE))
-  # 以下保留研究计算正文；不在加载模块或检查配置时执行。
 `load_named_object` <- bind_stage_helper(shared_load_named_object_027, environment())
 # Adapt only data.table clinical items for the source's data.frame column selection.
 as_merge_clinical_tables <- function(clinical_data_cluster_list) {
@@ -1128,11 +1121,11 @@ clinical_data_cluster_list <- as_merge_clinical_tables(clinical_data_cluster_lis
 get_tcga_data_tpm <- function(project) {
   project_dir <- file.path(tpm_root, project)
   if (!dir.exists(project_dir)) {
-    stop("项目文件夹不存在：", project_dir)
+    stop("Project directory not found: ", project_dir)
   }
   tpm_file <- file.path(project_dir, paste0(project, "_mrna_expr_tpm.rdata"))
   if (!file.exists(tpm_file)) {
-    stop("TPM 表达数据文件不存在：", tpm_file)
+    stop("TPM expression file not found: ", tpm_file)
   }
   mrna_expr_tpm <- load_named_object(tpm_file, "mrna_expr_tpm")
   # 标准化样本ID
@@ -1148,7 +1141,7 @@ eligible_projects <- c()
 for (project in names(clinical_data_cluster_list)) {
   clinical_data <- clinical_data_cluster_list[[project]]
   if (!"Group" %in% colnames(clinical_data)) {
-    warning(paste("项目", project, "的临床数据中缺少 'Group' 列，已跳过。"))
+    warning(paste("Project", project, "clinical data lack the Group column. Skipping."))
     next
   }
   group_counts <- table(clinical_data$Group)
@@ -1170,7 +1163,7 @@ columns_to_keep <- c(
 # 整合数据
 pancancer_data_list <- list()
 for (project in eligible_projects) {
-  message(paste("正在处理项目:", project))
+  message(paste("Processing project:", project))
 
   # 获取当前项目的所有原始数据
   current_clinical <- clinical_data_cluster_list[[project]]
@@ -1185,10 +1178,10 @@ for (project in eligible_projects) {
   common_samples <- sort(common_samples)
 
   if (length(common_samples) == 0) {
-    warning(paste("项目", project, "没有找到任何共同样本，已跳过。"))
+    warning(paste("Project", project, "No shared samples. Skipping."))
     next
   }
-  message(paste("...找到", length(common_samples), "个共同样本。"))
+  message(paste("Found", length(common_samples), "shared samples."))
 
   # 根据共同样本过滤并对齐所有数据
   # 过滤临床数据
@@ -1289,7 +1282,6 @@ if (file.access(existing_parent, mode = 3L) != 0L) {
   stop("output_dir has no writable searchable existing parent.", call. = FALSE)
 }
   if (check_only) return(invisible(TRUE))
-  # 以下保留研究计算正文；不在加载模块或检查配置时执行。
 `load_named_object` <- bind_stage_helper(shared_load_named_object_027, environment())
 if (!dir.create(out_dir, showWarnings = FALSE, recursive = TRUE) && !dir.exists(out_dir)) {
   stop("Cannot create output_dir.", call. = FALSE)
@@ -1389,7 +1381,6 @@ if (file.access(existing_parent, mode = 3L) != 0L) {
   stop("output_dir has no writable searchable existing parent.", call. = FALSE)
 }
   if (check_only) return(invisible(TRUE))
-  # 以下保留研究计算正文；不在加载模块或检查配置时执行。
 `load_named_object` <- bind_stage_helper(shared_load_named_object_027, environment())
 if (!dir.create(out_dir, showWarnings = FALSE, recursive = TRUE) && !dir.exists(out_dir)) {
   stop("Cannot create output_dir.", call. = FALSE)
@@ -1573,7 +1564,6 @@ if (file.access(existing_parent, mode = 3L) != 0L) {
   stop("output_dir has no writable searchable existing parent.", call. = FALSE)
 }
   if (check_only) return(invisible(TRUE))
-  # 以下保留研究计算正文；不在加载模块或检查配置时执行。
 `load_named_object` <- bind_stage_helper(shared_load_named_object_027, environment())
 if (!dir.create(out_dir, showWarnings = FALSE, recursive = TRUE) && !dir.exists(out_dir)) {
   stop("Cannot create output_dir.", call. = FALSE)

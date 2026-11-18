@@ -1,6 +1,5 @@
 # Purpose: Shared statistics helpers; exact matching implementations only.
 # Helpers are rebound to the calling stage scope to retain original lexical lookup.
-# 仅合并实现完全相同的函数；作用域保留在各独立阶段。
 
 shared_seed_from_keys_001 <- function(...) {
     key <- paste(..., collapse = "|")

@@ -1,7 +1,6 @@
 # Purpose: programme associations analysis stages.
 # Configuration: config/drug.dcf; stage contracts: config/stages.tsv.
 # Inputs are read-only; each selected stage runs in a fresh Rscript process.
-# 保留原始统计范围、种子、输入输出及阶段边界；共用函数按阶段绑定作用域。
 
 # Purpose: Prepare and test state-adjusted programme-feature associations within cancers.
 # Source at 41670141faa1902e623bebcb725ec79e33b0b563: internal/drug_response/05_build_programme_numeric_inputs.R
@@ -27,7 +26,6 @@ while(!dir.exists(parent)) {
 }
 if(file.access(parent,3L)!=0L) stop("No writable searchable output parent.")
   if (check_only) return(invisible(TRUE))
-  # 以下保留研究计算正文；不在加载模块或检查配置时执行。
 
 options(stringsAsFactors = FALSE)
 suppressPackageStartupMessages({
@@ -83,9 +81,9 @@ main <- function() {
   dir.create(bundle_dir, recursive = TRUE, showWarnings = FALSE)
   p <- as.list(input_paths)
   bad <- names(p)[!file.exists(unlist(p)) | file.info(unlist(p))$size <= 0]
-  if (length(bad)) stop("输入缺失或为空: ", paste(bad, collapse = ","))
+  if (length(bad)) stop("Missing or empty input: ", paste(bad, collapse = ","))
 
-  log_event("START", "构建Stage 1共用数值输入", list(
+  log_event("START", "Preparing shared numeric inputs", list(
     project = "LM_pan_cancer", output = out_dir,
     formal_model = "programme_feature_associations"
   ))
@@ -98,7 +96,7 @@ main <- function() {
   program_ids <- clusters[State %in% c("C1", "C4") & Cluster_ID != "OTHER", Cluster_ID]
   program_sets <- lapply(program_ids, function(id) unique(pg[Primary_Cluster_ID == id, Gene]))
   names(program_sets) <- program_ids
-  if (length(program_sets) != 9L || any(lengths(program_sets) < 5L)) stop("9个RNA程序未完整冻结")
+  if (length(program_sets) != 9L || any(lengths(program_sets) < 5L)) stop("Expected all nine RNA programmes")
 
   rppa_dt <- fread(p$rppa)
   rppa_id_col <- names(rppa_dt)[1]
@@ -115,7 +113,7 @@ main <- function() {
     raw_feature,
     Normalized_Token = gsub("[^A-Z0-9]", "", toupper(rppa_key))
   )]
-  if (anyDuplicated(map$Normalized_Token)) stop("RPPA规范token不唯一")
+  if (anyDuplicated(map$Normalized_Token)) stop("RPPA tokens are not unique")
   tcpa[, Normalized_Token := gsub("[^A-Z0-9]", "", toupper(Source_Protein_Token))]
   tcpa_map <- merge(tcpa, map, by = "Normalized_Token", all.x = TRUE)
   unmapped_tcpa <- tcpa_map[is.na(raw_feature), .(
@@ -124,7 +122,7 @@ main <- function() {
   )]
   tcpa_map <- tcpa_map[!is.na(raw_feature)]
   if (nrow(unmapped_tcpa) != 1L || unmapped_tcpa$Source_Protein_Token != "HER3PY1298") {
-    stop("TCPA未映射组件超出冻结的HER3_pY1298平台缺测边界")
+    stop("Unexpected unmapped TCPA components beyond HER3_pY1298")
   }
   tcpa_sets <- lapply(split(tcpa_map, tcpa_map$Pathway), function(d) {
     x <- d$Direction_Sign
@@ -132,7 +130,7 @@ main <- function() {
     x[!duplicated(names(x))]
   })
   if (length(tcpa_sets) != 10L || any(lengths(tcpa_sets) < 2L)) {
-    stop("TCPA pathway不是10条或存在少于2个可用组件的通路")
+    stop("Expected 10 TCPA pathways with at least two available components each")
   }
 
   tmb <- fread(p$tmb)
@@ -156,7 +154,7 @@ main <- function() {
 
   env <- new.env(parent = emptyenv())
   load(p$mrna, envir = env)
-  if (!exists("pancancer_data_list", envir = env, inherits = FALSE)) stop("mRNA对象缺少pancancer_data_list")
+  if (!exists("pancancer_data_list", envir = env, inherits = FALSE)) stop("mRNA object lacks pancancer_data_list")
   mrna_list <- env$pancancer_data_list
 
   manifest_rows <- list()
@@ -167,7 +165,7 @@ main <- function() {
     setorder(meta, Patient_ID)
     ids <- meta$Patient_ID
     samples <- norm_id(meta$Sample15)
-    if (!cancer %in% names(mrna_list)) stop("mRNA缺少癌种: ", cancer)
+    if (!cancer %in% names(mrna_list)) stop("Missing mRNA data for cancer type: ", cancer)
 
     x <- mrna_list[[cancer]]
     expr <- x$expression_data
@@ -175,7 +173,7 @@ main <- function() {
     colnames(expr) <- norm_id(colnames(expr))
     expr <- expr[!duplicated(rownames(expr)), , drop = FALSE]
     midx <- match(samples, colnames(expr))
-    if (anyNA(midx)) stop(cancer, " canonical样本无法完整映射mRNA")
+    if (anyNA(midx)) stop(cancer, ": could not map all canonical samples to mRNA profiles")
     log_expr <- log2(expr[, midx, drop = FALSE] + 1)
     colnames(log_expr) <- ids
 
@@ -190,7 +188,7 @@ main <- function() {
                    dimnames = list(ids, names(program_sets)))
     for (program in names(program_sets)) {
       genes <- intersect(program_sets[[program]], rownames(log_expr))
-      if (length(genes) < 5L) stop(cancer, " 程序可用基因少于5: ", program)
+      if (length(genes) < 5L) stop(cancer, ": fewer than five available genes for programme: ", program)
       zz <- z_rows(log_expr[genes, , drop = FALSE])
       prog[, program] <- colMeans(zz, na.rm = TRUE)
       program_registry_rows[[length(program_registry_rows) + 1L]] <- data.table(
@@ -252,7 +250,7 @@ main <- function() {
       N_Genomic = ncol(genome), N_Immune = ncol(immune), N_PredDrug = ncol(drug_mat),
       Bundle = out_file, Bundle_Bytes = file.info(out_file)$size
     )
-    log_event("CHECKPOINT", "癌种数值bundle完成", list(
+    log_event("CHECKPOINT", "Prepared cancer-specific numeric inputs", list(
       cancer = cancer, n_samples = nrow(meta),
       n_programs = ncol(prog), n_rppa_pathways = ncol(rppa_path)
     ))
@@ -265,7 +263,7 @@ main <- function() {
   fwrite(unmapped_tcpa, file.path(out_dir, "stage1_tcpa_unmapped_component.tsv"), sep = "\t")
 
   if (nrow(manifest) != 22L || any(manifest$N_RNA_Programs != 9L) ||
-      any(manifest$Bundle_Bytes <= 0)) stop("数值bundle QA失败")
+      any(manifest$Bundle_Bytes <= 0)) stop("Numeric inputs failed validation")
 
   writeLines(c("Programme-feature numeric inputs prepared.",
                paste0("cancers=", nrow(manifest)),
@@ -273,7 +271,7 @@ main <- function() {
                "consumer=06_run_programme_feature_associations.R"),
              file.path(out_dir, "programme_numeric_input_summary.txt"))
 
-  log_event("DONE", "Stage 1共用数值输入完成", list(
+  log_event("DONE", "Finished preparing shared numeric inputs", list(
     runtime_sec = round(as.numeric(difftime(Sys.time(), started, units = "secs")), 1),
     cancers = nrow(manifest),
     output = out_dir
@@ -314,7 +312,6 @@ while(!dir.exists(parent)) {
 }
 if(file.access(parent,3L)!=0L) stop("No writable searchable output parent.")
   if (check_only) return(invisible(TRUE))
-  # 以下保留研究计算正文；不在加载模块或检查配置时执行。
 
 # Validate only the selected bundle at its original read position.
 resolve_bundle_path <- function(value) {
@@ -420,14 +417,14 @@ main <- function() {
   dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
   manifest_path <- unname(paths["numeric_manifest"])
   cluster_path <- unname(paths["program_clusters"])
-  if (!file.exists(manifest_path) || !file.exists(cluster_path)) stop("缺少共用输入或cluster registry")
+  if (!file.exists(manifest_path) || !file.exists(cluster_path)) stop("Missing shared inputs or cluster registry")
   manifest <- fread(manifest_path)
   clusters <- fread(cluster_path)[State %in% c("C1", "C4") & Cluster_ID != "OTHER",
                                   .(Program = Cluster_ID, Program_Label = Cluster_Label,
                                     Program_State = State, Semantic_Boundary)]
-  if (nrow(manifest) != 22L || nrow(clusters) != 9L) stop("输入Gate不一致")
+  if (nrow(manifest) != 22L || nrow(clusters) != 9L) stop("Input eligibility gates disagree")
 
-  log_event("START", "线路A逐癌定向整合开始", list(
+  log_event("START", "Running cancer-specific programme associations", list(
     project = "LM_pan_cancer", cancers = nrow(manifest), programs = nrow(clusters),
     method = "partial_spearman_residualized_state_age_sex", output = out_dir
   ))
@@ -439,11 +436,11 @@ main <- function() {
     b <- readRDS(resolve_bundle_path(manifest$Bundle[i]))
     meta <- as.data.table(b$patient)
     ids <- meta$Patient_ID
-    if (!identical(rownames(b$rna_program), ids)) stop(cancer, " RNA程序患者顺序不一致")
+    if (!identical(rownames(b$rna_program), ids)) stop(cancer, ": RNA programme patient order does not match")
     families <- matrix_family(b)
     for (family in names(families)) {
       target <- families[[family]]
-      if (is.null(dim(target)) || nrow(target) != length(ids)) stop(cancer, " target矩阵维度异常: ", family)
+      if (is.null(dim(target)) || nrow(target) != length(ids)) stop(cancer, ": unexpected target matrix dimensions: ", family)
       for (program in colnames(b$rna_program)) {
         for (feature in colnames(target)) {
           ans <- test_pair(b$rna_program[, program], target[, feature], meta)
@@ -465,7 +462,7 @@ main <- function() {
         }
       }
     }
-    log_event("CHECKPOINT", "线路A癌种完成", list(cancer = cancer, n_samples = nrow(meta)))
+    log_event("CHECKPOINT", "Finished cancer-specific programme associations", list(cancer = cancer, n_samples = nrow(meta)))
   }
 
   res <- rbindlist(rows, fill = TRUE)
@@ -533,29 +530,29 @@ main <- function() {
     )
   )
   fwrite(qa, file.path(out_dir, "stage1_trackA_qa.tsv"), sep = "\t")
-  if (!all(qa$Pass)) stop("线路A机器QA未全部通过")
+  if (!all(qa$Pass)) stop("Programme associations failed validation")
 
   top_text <- if (nrow(orthogonal)) {
-    paste(sprintf("%s—%s（%s，%s癌FDR通过）",
+    paste(sprintf("%s — %s (%s, %s cancer types pass FDR)",
                   head(orthogonal$Program, 5), head(orthogonal$Target_Feature, 5),
                   head(orthogonal$Dominant_Significant_Direction, 5),
-                  head(orthogonal$N_FDR_Significant, 5)), collapse = "；")
-  } else "无候选达到预设的至少3癌种、方向一致性至少70%门槛"
+                  head(orthogonal$N_FDR_Significant, 5)), collapse = "; ")
+  } else "No candidates met the prespecified thresholds of at least three cancer types and 70% directional agreement."
 
   report <- c(
-    "# Stage 1线路A定向整合报告 V0.1", "",
-    "日期：2026-08-10  ",
-    "状态：`TRACK_A_COMPLETE / MACHINE_QA_PASS / BIOLOGICAL_REVIEW_PENDING`", "",
-    sprintf("共完成%s条逐癌程序—目标关联，其中%s条可评价。", nrow(res), res[Status == "ESTIMATED", .N]),
-    sprintf("按单癌种、单证据家族BH后有%s条关联FDR<0.05。", res[Status == "ESTIMATED" & Partial_FDR < 0.05, .N]),
-    sprintf("相对正交的RPPA/基因组候选单元为%s条。", nrow(orthogonal)),
-    paste0("排序靠前的候选：", top_text, "。"), "",
-    "主统计已调整C1/C4、年龄和性别，因此检验的是组别之外的跨层协同；它仍是观察性关联，不构成因果或药物机制。",
-    "TCGA预测药敏和免疫结果保留为RNA耦联注释，未用于多组学候选的单独晋级。"
+    "# Cross-layer programme associations", "",
+    "Date: 2026-08-10",
+    "Validation passed. Candidate interpretation requires review.", "",
+    sprintf("Cancer-specific associations: %s tested, %s evaluable.", nrow(res), res[Status == "ESTIMATED", .N]),
+    sprintf("Associations with FDR < 0.05 after BH correction within cancer type and evidence family: %s.", res[Status == "ESTIMATED" & Partial_FDR < 0.05, .N]),
+    sprintf("RPPA or genomic candidates: %s.", nrow(orthogonal)),
+    paste0("Top candidates: ", top_text, "."), "",
+    "Models adjusted for C1/C4 state, age and sex. They estimate observational associations between layers after adjustment.",
+    "Predicted drug sensitivity and immune scores annotate RNA coupling. Candidate selection relies on RPPA or genomic evidence."
   )
   writeLines(report, file.path(out_dir, "stage1_trackA_report_v0.1.md"), useBytes = TRUE)
 
-  log_event("DONE", "线路A定向整合完成", list(
+  log_event("DONE", "Finished programme associations", list(
     runtime_sec = round(as.numeric(difftime(Sys.time(), started, units = "secs")), 1),
     n_tests = nrow(res), n_estimated = res[Status == "ESTIMATED", .N],
     n_fdr = res[Status == "ESTIMATED" & Partial_FDR < 0.05, .N],

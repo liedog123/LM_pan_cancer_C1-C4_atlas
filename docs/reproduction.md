@@ -113,7 +113,7 @@ Analysis source tables and component plotting functions are included where prese
 
 ## Code conventions and checks
 
-Each file begins with its purpose and configuration/usage boundary. Each stage records its source at the pre-refactor commit and retains methodological comments within the calculation body. UTF-8 comments are preserved, including Chinese notes. Shared code uses explicit functions, and configuration contains paths rather than a second copy of statistical parameters.
+Stage sources are recorded in the registry. Comments within the analysis code describe statistical choices and input conventions. Shared code uses explicit functions, and configuration contains paths rather than a second copy of statistical parameters.
 
 ```sh
 Rscript checks/run_checks.R /path/outside/checkout/checks.tsv
@@ -121,4 +121,4 @@ Rscript checks/run_checks.R /path/outside/checkout/checks.tsv
 
 Checks parse the code, verify all module/task routes and schemas, exercise metadata guards with fake files, and test process isolation and failure-stop behavior using synthetic stages. They do not run scientific analyses or establish numerical agreement on the study data. The consolidation was also compared expression by expression with commit `41670141faa1902e623bebcb725ec79e33b0b563`: the baseline calculations were checked after expanding shared helpers and adjusting the package-root binding.
 
-The legacy_script column of config/stages.tsv records the provenance of each stage. Original implementations are recoverable from that fixed commit and the internal backup. Current distribution contains no legacy `internal/` or `tasks/` implementation tree.
+The `legacy_script` column of `config/stages.tsv` records stage provenance. The atlas entries identify the prepared patient mapping, primary models and formal GSEA described in [the atlas input guide](jtm_atlas_inputs.md). Original implementations are recoverable from that fixed commit and the internal backup. Current distribution contains no legacy `internal/` or `tasks/` implementation tree.

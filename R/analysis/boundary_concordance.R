@@ -1,7 +1,6 @@
 # Purpose: boundary concordance analysis stages.
 # Configuration: config/molecular.dcf; stage contracts: config/stages.tsv.
 # Inputs are read-only; each selected stage runs in a fresh Rscript process.
-# 保留原始统计范围、种子、输入输出及阶段边界；共用函数按阶段绑定作用域。
 
 # Purpose: Test the three adjacent-state comparisons using their original ranked-gene families.
 # Source at 41670141faa1902e623bebcb725ec79e33b0b563: internal/transcriptome_proteome/09_run_mrna_boundary_models.R
@@ -26,7 +25,6 @@ while(!dir.exists(parent)) {
 }
 if(file.access(parent,3L)!=0L) stop("No writable searchable output parent.")
   if (check_only) return(invisible(TRUE))
-  # 以下保留研究计算正文；不在加载模块或检查配置时执行。
 
 
 
@@ -70,7 +68,7 @@ run_edge <- function(expr, meta, feature, cancer, edge_id, spec) {
   keep <- meta$AGIG %chin% c(spec$reference, spec$target)
   y <- expr[, keep, drop = FALSE]
   meta0 <- meta[keep]
-  if (!ncol(y)) stop(cancer, " ", edge_id, "无设计样本")
+  if (!ncol(y)) stop(cancer, " ", edge_id, "No samples in the design")
 
   valid <- is.finite(y)
   target_idx <- which(meta0$AGIG == spec$target)
@@ -126,11 +124,11 @@ run_edge <- function(expr, meta, feature, cancer, edge_id, spec) {
 run_cancer <- function(cancer, mrna_list, patient, definition_symbols,
                        tmp_individual_dir, final_individual_dir) {
   patient_cancer <- patient[Cancer == cancer]
-  if (is.null(mrna_list[[cancer]]$expression_data)) stop("缺少mRNA表达矩阵: ", cancer)
+  if (is.null(mrna_list[[cancer]]$expression_data)) stop("Missing mRNA expression matrix: ", cancer)
   raw <- as.matrix(mrna_list[[cancer]]$expression_data)
   storage.mode(raw) <- "double"
-  if (any(raw < 0, na.rm = TRUE)) stop("mRNA出现负TPM: ", cancer)
-  if (anyDuplicated(rownames(raw))) stop("mRNA gene symbol重复: ", cancer)
+  if (any(raw < 0, na.rm = TRUE)) stop("Negative mRNA TPM values: ", cancer)
+  if (anyDuplicated(rownames(raw))) stop("Duplicate mRNA gene symbols: ", cancer)
 
   aligned <- align_matrix_to_patient(raw, patient_cancer)
   keep_state <- aligned$meta$AGIG %chin% unique(c(
@@ -139,7 +137,7 @@ run_cancer <- function(cancer, mrna_list, patient, definition_symbols,
   ))
   aligned$meta <- aligned$meta[keep_state]
   aligned$mat <- aligned$mat[, keep_state, drop = FALSE]
-  if (!ncol(aligned$mat)) stop("无边界原子组样本: ", cancer)
+  if (!ncol(aligned$mat)) stop("No samples in the boundary groups: ", cancer)
 
   log_expr_all <- log2(aligned$mat + 1)
   keep_gene <- rowMeans(aligned$mat >= 1, na.rm = TRUE) >= 0.20 &
@@ -158,7 +156,7 @@ run_cancer <- function(cancer, mrna_list, patient, definition_symbols,
   tmp_file <- file.path(tmp_individual_dir, basename_out)
   final_file <- file.path(final_individual_dir, basename_out)
   fwrite(result, tmp_file, sep = "\t", quote = TRUE, na = "NA", compress = "gzip")
-  if (!file.exists(tmp_file) || file.info(tmp_file)$size <= 0) stop("逐癌输出为空: ", tmp_file)
+  if (!file.exists(tmp_file) || file.info(tmp_file)$size <= 0) stop("Empty cancer-specific output: ", tmp_file)
 
   coverage <- result[, .(
     N_Features = .N, N_Estimable = sum(Status == "ESTIMABLE"),
@@ -199,7 +197,7 @@ main <- function() {
   final_dir <- file.path(out_dir,"01_within_cancer_models")
   dir.create(out_dir,recursive=TRUE,showWarnings=FALSE)
   if (dir.exists(final_dir) && length(list.files(final_dir, all.files = TRUE, no.. = TRUE))) {
-    stop("输出目录已存在且非空，拒绝覆盖: ", final_dir)
+    stop("Output directory already exists and is non-empty: ", final_dir)
   }
   tmp_dir <- paste0(final_dir, ".tmp_", Sys.getpid())
   tmp_individual_dir <- file.path(tmp_dir, "individual")
@@ -208,17 +206,17 @@ main <- function() {
   dir.create(file.path(tmp_dir, "qa"), recursive = TRUE, showWarnings = FALSE)
 
   paths <- as.list(setNames(unname(paths[c("patient_manifest","mrna_rdata","definition_registry","readiness_decision")]),c("patient","mrna","definition","gate")))
-  if (any(!file.exists(unlist(paths)))) stop("缺少冻结输入")
+  if (any(!file.exists(unlist(paths)))) stop("Missing required input file")
   gate <- fread(paths$gate)
   if (nrow(gate) != 1L || gate$decision != "PASS_STAGE3_READINESS_AUTHORIZE_FORMAL_ANALYSIS") {
-    stop("Stage 3 readiness未授权")
+    stop("Required upstream readiness check failed")
   }
 
   patient <- fread(paths$patient)
   required <- c("Patient_ID", "Sample", "Cancer", "C_subtype", "AGIG", "AG", "IG")
-  if (any(!required %in% names(patient))) stop("代表患者接口缺少AG/IG字段")
+  if (any(!required %in% names(patient))) stop("Representative patient table lacks AG/IG fields")
   patient[, Sample := norm_sample(Sample)]
-  if (anyDuplicated(patient$Patient_ID) || anyDuplicated(patient$Sample)) stop("代表患者接口不唯一")
+  if (anyDuplicated(patient$Patient_ID) || anyDuplicated(patient$Sample)) stop("Representative patient keys are not unique")
   canonical_map <- unique(patient[, .(C_subtype, AGIG)])
   expected_map <- data.table(
     C_subtype = c("C1", "C2", "C2", "C3", "C3", "C4"),
@@ -226,18 +224,18 @@ main <- function() {
   )
   if (!setequal(paste(canonical_map$C_subtype, canonical_map$AGIG),
                 paste(expected_map$C_subtype, expected_map$AGIG))) {
-    stop("canonical C subtype–AGIG映射不符合冻结接口")
+    stop("C subtype to AG/IG mapping differs from the expected mapping")
   }
 
   all_cancers <- sort(unique(patient$Cancer))
   if(!setequal(all_cancers,expected_cancers) || length(all_cancers)!=22L) stop("Complete 22-cancer patient scope required.")
   cancers <- if (args$mode == "formal" && identical(args$cancers, "ALL")) all_cancers else args$cancers
-  if (any(!cancers %in% all_cancers)) stop("未知癌种: ", paste(setdiff(cancers, all_cancers), collapse = ","))
+  if (any(!cancers %in% all_cancers)) stop("Unknown cancer type: ", paste(setdiff(cancers, all_cancers), collapse = ","))
   definition <- fread(paths$definition)
   definition_symbols <- norm_symbol(definition$gene_symbol)
   mrna_env <- new.env(parent = emptyenv())
   load(paths$mrna, envir = mrna_env)
-  if (!exists("pancancer_data_list", envir = mrna_env, inherits = FALSE)) stop("mRNA输入缺少pancancer_data_list")
+  if (!exists("pancancer_data_list", envir = mrna_env, inherits = FALSE)) stop("mRNA input lacks pancancer_data_list")
   mrna_list <- mrna_env$pancancer_data_list
 
   log_event("START", "Fig3 mRNA boundary within-cancer models begin", list(
@@ -296,10 +294,10 @@ main <- function() {
   )
   fwrite(qa, file.path(tmp_dir, "qa", "machine_qa.tsv"), sep = "\t", quote = TRUE)
   writeLines(capture.output(sessionInfo()), file.path(tmp_dir, "sessionInfo.txt"))
-  if (!all(qa$Pass)) stop("Fig3 mRNA边界逐癌模型机器QA失败")
+  if (!all(qa$Pass)) stop("Fig. 3 mRNA boundary models failed validation")
 
   dir.create(dirname(final_dir), recursive = TRUE, showWarnings = FALSE)
-  if (!file.rename(tmp_dir, final_dir)) stop("无法提交Fig3 mRNA边界模型目录")
+  if (!file.rename(tmp_dir, final_dir)) stop("Could not save the Fig. 3 mRNA boundary models")
   log_event("DONE", "Fig3 mRNA boundary models complete", list(
     runtime_sec = round(as.numeric(difftime(Sys.time(), start_time, units = "secs")), 1),
     n_cancers = length(cancers), evaluable_cancer_edges = sum(edge_counts$Edge_Evaluable),
@@ -337,7 +335,6 @@ while(!dir.exists(parent)) {
 }
 if(file.access(parent,3L)!=0L) stop("No writable searchable output parent.")
   if (check_only) return(invisible(TRUE))
-  # 以下保留研究计算正文；不在加载模块或检查配置时执行。
 
 
 
@@ -358,7 +355,7 @@ start_time <- Sys.time()
 
 run_fgsea <- function(ranks, registry, membership, cancer, sensitivity, collection) {
   ranks <- sort(ranks[is.finite(ranks)], decreasing = TRUE)
-  if (anyDuplicated(names(ranks))) fail(paste(cancer, sensitivity, "rank gene重复"))
+  if (anyDuplicated(names(ranks))) fail(paste(cancer, sensitivity, "Duplicate genes in the ranked list"))
   present <- membership[Gene %chin% names(ranks)]
   sizes <- present[, .(Mapped_Size = uniqueN(Gene)), by = Set_ID]
   eligible <- sizes[Mapped_Size >= 10L & Mapped_Size <= 500L]
@@ -389,11 +386,11 @@ run_fgsea <- function(ranks, registry, membership, cancer, sensitivity, collecti
       i <- which(fg$Set_ID == id)
       z <- fb[Set_ID == id]
       if (length(i) != 1L || nrow(z) != 1L) {
-        fail(paste("GSEA fallback无法唯一匹配", cancer, sensitivity, id))
+        fail(paste("Could not uniquely match the GSEA fallback", cancer, sensitivity, id))
       }
       if (!is.finite(z$pval) || !is.finite(z$NES) || !is.finite(z$ES)) {
         if (!is.finite(fg$ES[i]) || fg$ES[i] == 0) {
-          fail(paste("GSEA方向fallback缺少有限ES", cancer, sensitivity, id))
+          fail(paste("GSEA fallback lacks a finite enrichment score", cancer, sensitivity, id))
         }
         score_type <- ifelse(fg$ES[i] > 0, "pos", "neg")
         set.seed(seed_from_keys(cancer, sensitivity, collection, id, score_type))
@@ -404,7 +401,7 @@ run_fgsea <- function(ranks, registry, membership, cancer, sensitivity, collecti
         setnames(z, "pathway", "Set_ID")
         if (nrow(z) != 1L || !is.finite(z$pval) ||
             !is.finite(z$NES) || !is.finite(z$ES)) {
-          fail(paste("GSEA方向fallback仍失败", cancer, sensitivity, id))
+          fail(paste("GSEA direction fallback failed", cancer, sensitivity, id))
         }
         method_label <- paste0("fgseaSimple_nperm100000_", score_type,
                                "_directional_fallback")
@@ -417,7 +414,7 @@ run_fgsea <- function(ranks, registry, membership, cancer, sensitivity, collecti
     }
   }
   if (any(!is.finite(fg$pval)) || any(!is.finite(fg$NES)) || any(!is.finite(fg$ES))) {
-    fail(paste("GSEA仍有非有限结果", cancer, sensitivity, collection))
+    fail(paste("GSEA results still contain non-finite values", cancer, sensitivity, collection))
   }
   fg[, Leading_Edge := vapply(leadingEdge, function(x) paste(x, collapse = ";"), character(1))]
   fg[, leadingEdge := NULL]
@@ -434,7 +431,7 @@ main <- function() {
   final_dir <- file.path(out_dir,"results")
   dir.create(out_dir,recursive=TRUE,showWarnings=FALSE)
   if (dir.exists(final_dir) && length(list.files(final_dir, all.files = TRUE, no.. = TRUE))) {
-    fail(paste("输出目录已存在且非空，拒绝覆盖", final_dir))
+    fail(paste("Output directory already exists and is non-empty", final_dir))
   }
   tmp_dir <- paste0(final_dir, ".tmp_", Sys.getpid())
   dir.create(file.path(tmp_dir, "individual"), recursive = TRUE, showWarnings = FALSE)
@@ -442,7 +439,7 @@ main <- function() {
   model_dir <- unname(paths["model_dir"])
   paths <- as.list(setNames(unname(paths[c("definition_registry","immune_registry","immune_membership","lm12_membership","hallmark_gmt")]),c("definition","immune_registry","immune_long","lm12_long","hallmark")))
   paths$model_manifest <- file.path(model_dir,"input_manifest.tsv")
-  if (any(!file.exists(unlist(paths)))) fail("缺少E2 GSEA冻结输入")
+  if (any(!file.exists(unlist(paths)))) fail("Missing required E2 GSEA input")
 
   manifest <- fread(paths$model_manifest)
   # 只按完整癌种及固定basename重绑路径，不读取历史绝对路径。
@@ -457,7 +454,7 @@ main <- function() {
     Source_Gene_Count = source_gene_count
   )]
   immune_membership <- fread(paths$immune_long)[, .(Set_ID = set_id, Gene = norm_symbol(gene))]
-  if (uniqueN(immune_registry$Set_ID) != 119L) fail("冻结免疫背景不是119条")
+  if (uniqueN(immune_registry$Set_ID) != 119L) fail("Expected 119 immune background terms")
 
   lm12 <- fread(paths$lm12_long)
   lm12_registry <- lm12[, .(
@@ -467,7 +464,7 @@ main <- function() {
     Source_Gene_Count = uniqueN(gene)
   ), by = .(Set_ID = feature_id)]
   lm12_membership <- unique(lm12[, .(Set_ID = feature_id, Gene = norm_symbol(gene))])
-  if (uniqueN(lm12_registry$Set_ID) != 12L) fail("LM12定义对照不是12条")
+  if (uniqueN(lm12_registry$Set_ID) != 12L) fail("Expected 12 LM12 definition controls")
 
   hallmark <- read_gmt(paths$hallmark, "HALLMARK_CONTEXT", "GENERAL_CONTEXT_ONLY")
   registry <- rbindlist(list(immune_registry, lm12_registry, hallmark$registry), use.names = TRUE)
@@ -489,7 +486,7 @@ main <- function() {
     x <- x[Edge_ID == "E2" & Status == "ESTIMABLE" & is.finite(Statistic)]
     if (!nrow(x)) next
     x[, Gene := norm_symbol(Feature_ID)]
-    if (anyDuplicated(x$Gene)) fail(paste(cancer, "E2 rank gene重复"))
+    if (anyDuplicated(x$Gene)) fail(paste(cancer, "Duplicate genes in the E2 ranked list"))
     full_rank <- setNames(x$Statistic, x$Gene)
     rank_list <- list(
       FULL_RANK = full_rank,
@@ -514,7 +511,7 @@ main <- function() {
     out_path <- file.path(tmp_dir, "individual",
       paste0(cancer, "_e2_full_rank_gsea_v0.1_20260806.tsv.gz"))
     fwrite(cancer_result, out_path, sep = "\t", quote = TRUE, na = "NA", compress = "gzip")
-    if (!file.exists(out_path) || file.info(out_path)$size <= 0) fail(paste(cancer, "逐癌GSEA输出为空"))
+    if (!file.exists(out_path) || file.info(out_path)$size <= 0) fail(paste(cancer, "Empty cancer-specific GSEA output"))
     out_manifest[[cancer]] <- data.table(
       Cancer = cancer,
       Output = file.path(final_dir, "individual", basename(out_path)),
@@ -527,7 +524,7 @@ main <- function() {
       result_rows = nrow(cancer_result), significant_rows = sum(cancer_result$FDR < 0.05)))
   }
   gsea <- rbindlist(all_results, use.names = TRUE, fill = TRUE)
-  if (!nrow(gsea)) fail("所有癌种E2 GSEA均为空")
+  if (!nrow(gsea)) fail("E2 GSEA returned no results across cancer types")
   fwrite(gsea, file.path(tmp_dir, "e2_gsea_all_results.tsv.gz"), sep = "\t",
          quote = TRUE, na = "NA", compress = "gzip")
   fwrite(rbindlist(coverage), file.path(tmp_dir, "e2_gsea_coverage.tsv"), sep = "\t", quote = TRUE)
@@ -610,7 +607,7 @@ main <- function() {
     )
   )
   fwrite(qa, file.path(tmp_dir, "machine_qa.tsv"), sep = "\t", quote = TRUE)
-  if (!all(qa$Pass)) fail("E2 full-rank GSEA机器QA失败")
+  if (!all(qa$Pass)) fail("E2 full-rank GSEA failed validation")
 
   summary <- vote[, .(
     N_Sets = .N,
@@ -623,25 +620,25 @@ main <- function() {
   fwrite(rbindlist(out_manifest), file.path(tmp_dir, "output_manifest.tsv"), sep = "\t", quote = TRUE)
   writeLines(capture.output(sessionInfo()), file.path(tmp_dir, "sessionInfo.txt"))
   report <- c(
-    "# E2 full-rank GSEA执行报告 V0.1", "", "日期：2026-08-06", "",
-    "状态：`MACHINE_QA_PASS / MANUAL_GATE_PENDING / STAGE3_UNCHANGED`", "",
-    "## 方法边界", "",
-    "只复用既有E2逐癌moderated t，正NES表示AG2_IG1/C3局部侧高，负NES表示AG2_IG2/C2局部侧高。每癌种独立GSEA；跨癌仅做等权方向与显著票数，不运行meta、LOO或跨癌BH。", "",
-    "FULL_RANK为描述层；NON_DEFINITION_RANK同时从排名和集合中去除全部Acid/LM12 definition genes。只有去定义后的冻结免疫119层可以进入新增免疫模块人工审核。", "",
-    "## 数量摘要", "",
+    "# E2 full-rank GSEA", "", "Date: 2026-08-06", "",
+    "Validation passed. Candidate interpretation requires review.", "",
+    "## Analysis", "",
+    "Per-cancer GSEA uses existing E2 moderated t statistics. Positive NES favours AG2_IG1/C3 and negative NES favours AG2_IG2/C2. Cross-cancer summaries count directions and significant results with equal weights. They exclude meta-analysis, leave-one-out analysis and cross-cancer BH adjustment.", "",
+    "FULL_RANK is descriptive. NON_DEFINITION_RANK removes Acid and LM12 definition genes from both ranks and gene sets. Only the 119 predefined immune sets in the latter analysis enter review for additional immune programmes.", "",
+    "## Counts", "",
     paste(apply(summary, 1L, function(x) sprintf(
-      "%s × %s：%s个可评价集合；C3侧复现/强支持%s/%s，C2侧复现/强支持%s/%s。",
+      "%s × %s: %s evaluable sets. C3 recurrence/strong support: %s/%s. C2 recurrence/strong support: %s/%s.",
       x[["Sensitivity"]], x[["Collection"]], x[["N_Sets"]],
       x[["N_Recurrent_C3"]], x[["N_Strong_C3"]],
       x[["N_Recurrent_C2"]], x[["N_Strong_C2"]]
     )), collapse = "\n\n"), "",
-    "## 下一步", "",
-    "人工审核NON_DEFINITION_RANK免疫强支持term的语义冗余和功能域数量；未达到两个独立免疫域时按合同停止Fig3B晋级。"
+    "## Candidate review", "",
+    "Review strongly supported NON_DEFINITION_RANK immune terms for redundancy. Fig. 3B candidates require at least two independent immune domains."
   )
   writeLines(report, file.path(tmp_dir, "execution_report.md"))
 
   dir.create(dirname(final_dir), recursive = TRUE, showWarnings = FALSE)
-  if (!file.rename(tmp_dir, final_dir)) fail("无法提交E2 full-rank GSEA结果目录")
+  if (!file.rename(tmp_dir, final_dir)) fail("Could not save the E2 full-rank GSEA results")
   log_event("DONE", "E2 full-rank GSEA complete", list(
     runtime_sec = round(as.numeric(difftime(Sys.time(), start_time, units = "secs")), 1),
     cancers = uniqueN(gsea$Cancer), gsea_rows = nrow(gsea),
@@ -681,7 +678,6 @@ while(!dir.exists(parent)) {
 }
 if(file.access(parent,3L)!=0L) stop("No writable searchable output parent.")
   if (check_only) return(invisible(TRUE))
-  # 以下保留研究计算正文；不在加载模块或检查配置时执行。
 
 
 
@@ -703,7 +699,7 @@ start_time <- Sys.time()
 run_fgsea <- function(ranks, registry, membership, cancer, sensitivity, collection,
                       edge_meta) {
   ranks <- sort(ranks[is.finite(ranks)], decreasing = TRUE)
-  if (anyDuplicated(names(ranks))) fail(paste(cancer, sensitivity, "rank gene重复"))
+  if (anyDuplicated(names(ranks))) fail(paste(cancer, sensitivity, "Duplicate genes in the ranked list"))
   present <- membership[Gene %chin% names(ranks)]
   sizes <- present[, .(Mapped_Size = uniqueN(Gene)), by = Set_ID]
   eligible <- sizes[Mapped_Size >= 10L & Mapped_Size <= 500L]
@@ -734,11 +730,11 @@ run_fgsea <- function(ranks, registry, membership, cancer, sensitivity, collecti
       i <- which(fg$Set_ID == id)
       z <- fb[Set_ID == id]
       if (length(i) != 1L || nrow(z) != 1L) {
-        fail(paste("GSEA fallback无法唯一匹配", cancer, sensitivity, id))
+        fail(paste("Could not uniquely match the GSEA fallback", cancer, sensitivity, id))
       }
       if (!is.finite(z$pval) || !is.finite(z$NES) || !is.finite(z$ES)) {
         if (!is.finite(fg$ES[i]) || fg$ES[i] == 0) {
-          fail(paste("GSEA方向fallback缺少有限ES", cancer, sensitivity, id))
+          fail(paste("GSEA fallback lacks a finite enrichment score", cancer, sensitivity, id))
         }
         score_type <- ifelse(fg$ES[i] > 0, "pos", "neg")
         set.seed(seed_from_keys(cancer, sensitivity, collection, id, score_type))
@@ -749,7 +745,7 @@ run_fgsea <- function(ranks, registry, membership, cancer, sensitivity, collecti
         setnames(z, "pathway", "Set_ID")
         if (nrow(z) != 1L || !is.finite(z$pval) ||
             !is.finite(z$NES) || !is.finite(z$ES)) {
-          fail(paste("GSEA方向fallback仍失败", cancer, sensitivity, id))
+          fail(paste("GSEA direction fallback failed", cancer, sensitivity, id))
         }
         method_label <- paste0("fgseaSimple_nperm100000_", score_type,
                                "_directional_fallback")
@@ -762,7 +758,7 @@ run_fgsea <- function(ranks, registry, membership, cancer, sensitivity, collecti
     }
   }
   if (any(!is.finite(fg$pval)) || any(!is.finite(fg$NES)) || any(!is.finite(fg$ES))) {
-    fail(paste("GSEA仍有非有限结果", cancer, sensitivity, collection))
+    fail(paste("GSEA results still contain non-finite values", cancer, sensitivity, collection))
   }
   fg[, Leading_Edge := vapply(leadingEdge, function(x) paste(x, collapse = ";"), character(1))]
   fg[, leadingEdge := NULL]
@@ -795,7 +791,7 @@ main <- function() {
   final_dir <- file.path(out_dir,"results","edges",edge_id)
   dir.create(out_dir,recursive=TRUE,showWarnings=FALSE)
   if (dir.exists(final_dir) && length(list.files(final_dir, all.files = TRUE, no.. = TRUE))) {
-    fail(paste("输出目录已存在且非空，拒绝覆盖", final_dir))
+    fail(paste("Output directory already exists and is non-empty", final_dir))
   }
   tmp_dir <- paste0(final_dir, ".tmp_", Sys.getpid())
   dir.create(file.path(tmp_dir, "individual"), recursive = TRUE, showWarnings = FALSE)
@@ -803,7 +799,7 @@ main <- function() {
   model_dir <- unname(paths["model_dir"])
   paths <- as.list(setNames(unname(paths[c("definition_registry","immune_registry","immune_membership","lm12_membership","hallmark_gmt")]),c("definition","immune_registry","immune_long","lm12_long","hallmark")))
   paths$model_manifest <- file.path(model_dir,"input_manifest.tsv")
-  if (any(!file.exists(unlist(paths)))) fail(paste("缺少", edge_id, "GSEA冻结输入"))
+  if (any(!file.exists(unlist(paths)))) fail(paste("Missing ", edge_id, " GSEA input"))
 
   manifest <- fread(paths$model_manifest)
   # 只按完整癌种及固定basename重绑路径，不读取历史绝对路径。
@@ -818,7 +814,7 @@ main <- function() {
     Source_Gene_Count = source_gene_count
   )]
   immune_membership <- fread(paths$immune_long)[, .(Set_ID = set_id, Gene = norm_symbol(gene))]
-  if (uniqueN(immune_registry$Set_ID) != 119L) fail("冻结免疫背景不是119条")
+  if (uniqueN(immune_registry$Set_ID) != 119L) fail("Expected 119 immune background terms")
 
   lm12 <- fread(paths$lm12_long)
   lm12_registry <- lm12[, .(
@@ -828,7 +824,7 @@ main <- function() {
     Source_Gene_Count = uniqueN(gene)
   ), by = .(Set_ID = feature_id)]
   lm12_membership <- unique(lm12[, .(Set_ID = feature_id, Gene = norm_symbol(gene))])
-  if (uniqueN(lm12_registry$Set_ID) != 12L) fail("LM12定义对照不是12条")
+  if (uniqueN(lm12_registry$Set_ID) != 12L) fail("Expected 12 LM12 definition controls")
 
   hallmark <- read_gmt(paths$hallmark, "HALLMARK_CONTEXT", "GENERAL_CONTEXT_ONLY")
   registry <- rbindlist(list(immune_registry, lm12_registry, hallmark$registry), use.names = TRUE)
@@ -851,7 +847,7 @@ main <- function() {
     x <- x[Edge_ID == edge_id & Status == "ESTIMABLE" & is.finite(Statistic)]
     if (!nrow(x)) next
     x[, Gene := norm_symbol(Feature_ID)]
-    if (anyDuplicated(x$Gene)) fail(paste(cancer, edge_id, "rank gene重复"))
+    if (anyDuplicated(x$Gene)) fail(paste(cancer, edge_id, "Duplicate genes in the ranked list"))
     full_rank <- setNames(x$Statistic, x$Gene)
     rank_list <- list(
       FULL_RANK = full_rank,
@@ -876,7 +872,7 @@ main <- function() {
     out_path <- file.path(tmp_dir, "individual",
       paste0(cancer, "_", tolower(edge_id), "_full_rank_gsea_v0.1_20260806.tsv.gz"))
     fwrite(cancer_result, out_path, sep = "\t", quote = TRUE, na = "NA", compress = "gzip")
-    if (!file.exists(out_path) || file.info(out_path)$size <= 0) fail(paste(cancer, "逐癌GSEA输出为空"))
+    if (!file.exists(out_path) || file.info(out_path)$size <= 0) fail(paste(cancer, "Empty cancer-specific GSEA output"))
     out_manifest[[cancer]] <- data.table(
       Cancer = cancer,
       Output = file.path(final_dir, "individual", basename(out_path)),
@@ -889,7 +885,7 @@ main <- function() {
       result_rows = nrow(cancer_result), significant_rows = sum(cancer_result$FDR < 0.05)))
   }
   gsea <- rbindlist(all_results, use.names = TRUE, fill = TRUE)
-  if (!nrow(gsea)) fail(paste("所有癌种", edge_id, "GSEA均为空"))
+  if (!nrow(gsea)) fail(paste("No cancer types have results for ", edge_id, " GSEA"))
   prefix <- tolower(edge_id)
   fwrite(gsea, file.path(tmp_dir, paste0(prefix, "_gsea_all_results.tsv.gz")), sep = "\t",
          quote = TRUE, na = "NA", compress = "gzip")
@@ -973,7 +969,7 @@ main <- function() {
     )
   )
   fwrite(qa, file.path(tmp_dir, "machine_qa.tsv"), sep = "\t", quote = TRUE)
-  if (!all(qa$Pass)) fail(paste(edge_id, "full-rank GSEA机器QA失败"))
+  if (!all(qa$Pass)) fail(paste(edge_id, " full-rank GSEA failed validation"))
 
   summary <- vote[, .(
     N_Sets = .N,
@@ -986,25 +982,25 @@ main <- function() {
   fwrite(rbindlist(out_manifest), file.path(tmp_dir, "output_manifest.tsv"), sep = "\t", quote = TRUE)
   writeLines(capture.output(sessionInfo()), file.path(tmp_dir, "sessionInfo.txt"))
   report <- c(
-    paste0("# ", edge_id, " full-rank GSEA执行报告 V0.1"), "", "日期：2026-08-06", "",
-    "状态：`MACHINE_QA_PASS / MANUAL_GATE_PENDING / STAGE3_UNCHANGED`", "",
-    "## 方法边界", "",
-    sprintf("只复用既有%s逐癌moderated t；正NES表示%s/%s局部侧高，负NES表示%s/%s局部侧高。每癌种独立GSEA；跨癌仅做等权方向与显著票数，不运行meta、LOO或跨癌BH。", edge_id, edge_meta$Target, edge_meta$Target_State, edge_meta$Reference, edge_meta$Reference_State), "",
-    "FULL_RANK为描述层；NON_DEFINITION_RANK同时从排名和集合中去除全部Acid/LM12 definition genes。只有去定义后的冻结免疫119层可以进入新增免疫模块人工审核。", "",
-    "## 数量摘要", "",
+    paste0("# ", edge_id, " full-rank GSEA"), "", "Date: 2026-08-06", "",
+    "Validation passed. Candidate interpretation requires review.", "",
+    "## Analysis", "",
+    sprintf("Per-cancer GSEA uses existing %s moderated t statistics. Positive NES favours %s/%s and negative NES favours %s/%s. Cross-cancer summaries count directions and significant results with equal weights. They exclude meta-analysis, leave-one-out analysis and cross-cancer BH adjustment.", edge_id, edge_meta$Target, edge_meta$Target_State, edge_meta$Reference, edge_meta$Reference_State), "",
+    "FULL_RANK is descriptive. NON_DEFINITION_RANK removes Acid and LM12 definition genes from both ranks and gene sets. Only the 119 predefined immune sets in the latter analysis enter review for additional immune programmes.", "",
+    "## Counts", "",
     paste(apply(summary, 1L, function(x) sprintf(
-      "%s × %s：%s个可评价集合；target侧复现/强支持%s/%s，reference侧复现/强支持%s/%s。",
+      "%s × %s: %s evaluable sets. Target recurrence/strong support: %s/%s. Reference recurrence/strong support: %s/%s.",
       x[["Sensitivity"]], x[["Collection"]], x[["N_Sets"]],
       x[["N_Recurrent_Target"]], x[["N_Strong_Target"]],
       x[["N_Recurrent_Reference"]], x[["N_Strong_Reference"]]
     )), collapse = "\n\n"), "",
-    "## 下一步", "",
-    "与既有E2结果统一汇总后，人工审核三条边NON_DEFINITION_RANK强支持term的语义冗余、definition敏感性和Fig3B展示资格。"
+    "## Candidate review", "",
+    "Combine these results with E2, then review strongly supported NON_DEFINITION_RANK terms across all three contrasts for redundancy, sensitivity to definition genes and eligibility for Fig. 3B."
   )
   writeLines(report, file.path(tmp_dir, "execution_report.md"))
 
   dir.create(dirname(final_dir), recursive = TRUE, showWarnings = FALSE)
-  if (!file.rename(tmp_dir, final_dir)) fail(paste("无法提交", edge_id, "full-rank GSEA结果目录"))
+  if (!file.rename(tmp_dir, final_dir)) fail(paste("Could not save ", edge_id, " full-rank GSEA results"))
   log_event("DONE", "single-edge full-rank GSEA complete", list(
     edge = edge_id,
     runtime_sec = round(as.numeric(difftime(Sys.time(), start_time, units = "secs")), 1),
@@ -1045,7 +1041,6 @@ while(!dir.exists(parent)) {
 }
 if(file.access(parent,3L)!=0L) stop("No writable searchable output parent.")
   if (check_only) return(invisible(TRUE))
-  # 以下保留研究计算正文；不在加载模块或检查配置时执行。
 
 
 
@@ -1063,7 +1058,7 @@ main <- function() {
   final_dir <- file.path(out_dir,"results","combined")
   dir.create(out_dir,recursive=TRUE,showWarnings=FALSE)
   if (dir.exists(final_dir) && length(list.files(final_dir, all.files = TRUE, no.. = TRUE))) {
-    fail(paste("三边汇总结果目录已存在且非空，拒绝覆盖", final_dir))
+    fail(paste("GSEA summary directory already exists and is non-empty", final_dir))
   }
   tmp_dir <- paste0(final_dir, ".tmp_", Sys.getpid())
   dir.create(tmp_dir, recursive = TRUE, showWarnings = FALSE)
@@ -1080,7 +1075,7 @@ main <- function() {
   definition_path <- unname(paths["definition_registry"])
   paths <- data.table(Edge_ID=c("E1","E2","E3"),Source=file.path(edge_dirs,paste0("e",1:3,"_gsea_all_results.tsv.gz")),Reuse_Status=c("NEW_E1","REUSED_FROZEN_E2","NEW_E3"))
   if (any(!file.exists(paths$Source)) || any(file.info(paths$Source)$size <= 0)) {
-    fail("E1/E2/E3逐癌GSEA汇总输入缺失或为空")
+    fail("Missing or empty cancer-specific GSEA summaries for E1, E2 or E3")
   }
 
   log_event("START", "three-edge GSEA combine begin", list(
@@ -1089,7 +1084,7 @@ main <- function() {
 
   gsea <- rbindlist(lapply(seq_len(nrow(paths)), function(i) {
     z <- fread(paths$Source[i])
-    if (!all(z$Edge_ID == paths$Edge_ID[i])) fail(paste(paths$Edge_ID[i], "来源边标识不一致"))
+    if (!all(z$Edge_ID == paths$Edge_ID[i])) fail(paste(paths$Edge_ID[i], "Source edge ID does not match"))
     drop_cols <- intersect(c("Target_State", "Reference_State"), names(z))
     if (length(drop_cols)) z[, (drop_cols) := NULL]
     merge(z, edge_registry[, .(Edge_ID, Target_State, Reference_State)],
@@ -1211,7 +1206,7 @@ main <- function() {
       nrow(gsea) > 0L && nrow(vote) > 0L && nrow(matrix_source) > 0L
     )
   )
-  if (!all(qa$Pass)) fail("三边GSEA统一汇总机器QA失败")
+  if (!all(qa$Pass)) fail("Combined GSEA summary failed validation")
 
   paths[, `:=`(Size_Bytes = file.info(Source)$size,
                MD5 = unname(tools::md5sum(Source)))]
@@ -1232,24 +1227,24 @@ main <- function() {
   writeLines(capture.output(sessionInfo()), file.path(tmp_dir, "sessionInfo.txt"))
 
   report <- c(
-    "# Fig3三条局部边full-rank GSEA执行报告 V0.1", "", "日期：2026-08-06", "",
-    "状态：`MACHINE_QA_PASS / MANUAL_GATE_PENDING / POST_FREEZE_EXPLORATORY / STAGE3_UNCHANGED`", "",
-    "## 执行边界", "",
-    "E1和E3新增全排序GSEA；E2复用既有冻结结果并记录MD5。所有单癌BH、双敏感性、gene-set和复现门槛统一；未重跑limma、未使用meta/LOO/跨癌BH。", "",
-    "## 汇总", "",
+    "# Full-rank GSEA across three Fig. 3 contrasts", "", "Date: 2026-08-06", "",
+    "Validation passed. The exploratory results require interpretation.", "",
+    "## Analysis", "",
+    "Full-rank GSEA was run for E1 and E3. E2 reused existing results with a recorded MD5 checksum. Within-cancer BH, sensitivity analyses, gene sets and recurrence criteria were applied consistently. The summary excludes refitting limma, meta-analysis, leave-one-out analysis and cross-cancer BH.", "",
+    "## Summary", "",
     paste(apply(summary, 1L, function(x) sprintf(
-      "%s（%s vs %s）%s × %s：target复现/强支持%s/%s，reference复现/强支持%s/%s。",
+      "%s (%s vs %s) %s × %s: target recurrence/strong support %s/%s, reference recurrence/strong support %s/%s.",
       x[["Edge_ID"]], x[["Target_State"]], x[["Reference_State"]],
       x[["Sensitivity"]], x[["Collection"]], x[["N_Recurrent_Target"]],
       x[["N_Strong_Target"]], x[["N_Recurrent_Reference"]],
       x[["N_Strong_Reference"]])), collapse = "\n\n"), "",
-    "## 下一步", "",
-    "只对NON_DEFINITION_RANK强支持候选进行语义去冗余和definition敏感性审核，冻结10–12行以内的Fig3B候选；本步骤不绘图。"
+    "## Candidate review", "",
+    "Review strongly supported NON_DEFINITION_RANK candidates for redundancy and sensitivity to definition genes before selecting up to 10–12 rows for Fig. 3B. This stage outputs results tables."
   )
   writeLines(report, file.path(tmp_dir, "execution_report.md"))
 
   dir.create(dirname(final_dir), recursive = TRUE, showWarnings = FALSE)
-  if (!file.rename(tmp_dir, final_dir)) fail("无法提交三边GSEA统一汇总结果")
+  if (!file.rename(tmp_dir, final_dir)) fail("Could not save the combined GSEA summary")
   log_event("DONE", "three-edge GSEA combine complete", list(
     runtime_sec = round(as.numeric(difftime(Sys.time(), start_time, units = "secs")), 1),
     rows = nrow(gsea), candidates = nrow(candidates),
@@ -1288,7 +1283,6 @@ while(!dir.exists(parent)) {
 }
 if(file.access(parent,3L)!=0L) stop("No writable searchable output parent.")
   if (check_only) return(invisible(TRUE))
-  # 以下保留研究计算正文；不在加载模块或检查配置时执行。
 
 suppressPackageStartupMessages({
   library(data.table)
@@ -1338,10 +1332,10 @@ main <- function() {
   )
   if (any(!file.exists(required)) ||
       any(file.info(required)$size <= 0)) {
-    stop("存在缺失或空的跨层审计冻结输入")
+    stop("Missing or empty inputs for the cross-layer comparison")
   }
 
-  log_event("START", "开始mRNA–RPPA C1 vs C4一致性/矛盾审计", list(
+  log_event("START", "Comparing mRNA and RPPA associations for C1 vs C4", list(
     environment = "R4.5.1",
     cancers = length(expected_cancers),
     design = "C1_vs_C4",
@@ -1356,13 +1350,13 @@ main <- function() {
   formal_cancers <- cancer_gate[Formal_Cancer == TRUE, Cancer]
   if (!setequal(formal_cancers, expected_cancers) ||
       length(formal_cancers) != 15L) {
-    stop("RPPA正式15癌种集合与合同不一致")
+    stop("RPPA cancer types do not match the 15 expected types")
   }
 
   dictionary <- fread(dictionary_file)
   if (nrow(dictionary) != 258L ||
       anyDuplicated(dictionary$standardized_feature)) {
-    stop("RPPA冻结字典不是258个唯一feature")
+    stop("Expected 258 unique features in the RPPA dictionary")
   }
   dictionary[, Gene := toupper(trimws(as.character(gene_symbol)))]
   dictionary[, Base_Direct_Eligible :=
@@ -1467,7 +1461,7 @@ main <- function() {
   ]
   if (anyDuplicated(pair_registry$Gene) ||
       anyDuplicated(pair_registry$Feature_ID)) {
-    stop("直接total protein–mRNA配对不是gene与feature双向唯一")
+    stop("Total protein to mRNA pairs must be one-to-one")
   }
 
   mrna_keep <- c(
@@ -1488,7 +1482,7 @@ main <- function() {
       x[, Gene := toupper(trimws(as.character(Feature_ID)))]
       x <- x[Gene %chin% pair_registry$Gene]
       if (anyDuplicated(x$Gene)) {
-        stop("单癌种mRNA直接配对gene重复: ", expected_cancers[i])
+        stop("Duplicate genes in the cancer-specific mRNA pairs: ", expected_cancers[i])
       }
       x
     }
@@ -1505,7 +1499,7 @@ main <- function() {
     by = "Feature_ID", all.x = TRUE
   )
   if (anyDuplicated(rppa_within[, .(Cancer, Gene)])) {
-    stop("RPPA直接配对Cancer × Gene重复")
+    stop("Duplicate cancer and gene pairs in the RPPA comparison")
   }
 
   mrna_pair <- mrna_rows[, .(
@@ -1915,7 +1909,7 @@ main <- function() {
   fwrite(qa, qa_file, sep = "\t", na = "NA")
   if (!all(qa$Pass)) {
     print(qa)
-    stop("mRNA–RPPA一致性/矛盾审计machine QA失败")
+    stop("mRNA and RPPA comparison failed validation")
   }
 
   input_manifest <- data.table(
@@ -1940,9 +1934,9 @@ main <- function() {
 
   dir.create(dirname(output_dir), recursive = TRUE, showWarnings = FALSE)
   if (!file.rename(tmp_dir, output_dir)) {
-    stop("无法原子冻结mRNA–RPPA审计目录")
+    stop("Could not save the mRNA and RPPA comparison")
   }
-  log_event("DONE", "mRNA–RPPA C1 vs C4一致性/矛盾审计完成", list(
+  log_event("DONE", "Finished comparing mRNA and RPPA associations for C1 vs C4", list(
     runtime_sec = round(as.numeric(difftime(
       Sys.time(), start_time, units = "secs"
     )), 1),

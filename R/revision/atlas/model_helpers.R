@@ -1,9 +1,9 @@
-# P0-03/P0-04 patient identity, sample selection and voom fitting.
+# Patient identity, sample selection, and voom fitting helpers.
 safe_name <- function(x) gsub("[^A-Za-z0-9]+", "_", x)
 log_event <- function(level, msg, ...) {
   extra <- list(...)
   cat(sprintf("[%s] %s script=%s msg=%s %s\n", format(Sys.time(), "%Y-%m-%d %H:%M:%S"), level,
-              "P0-03_P0-04", shQuote(msg), paste(names(extra), vapply(extra, function(x) shQuote(paste(x,collapse=",")), ""), sep="=",collapse=" ")))
+              "jtm_atlas", shQuote(msg), paste(names(extra), vapply(extra, function(x) shQuote(paste(x,collapse=",")), ""), sep="=",collapse=" ")))
   flush.console()
 }
 correct_patient_metadata <- function(dat) {

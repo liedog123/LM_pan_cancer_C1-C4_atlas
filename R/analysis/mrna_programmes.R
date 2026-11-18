@@ -1,7 +1,6 @@
 # Purpose: mrna programmes analysis stages.
 # Configuration: config/molecular.dcf; stage contracts: config/stages.tsv.
 # Inputs are read-only; each selected stage runs in a fresh Rscript process.
-# 保留原始统计范围、种子、输入输出及阶段边界；共用函数按阶段绑定作用域。
 
 # Purpose: Fit mRNA state comparisons and derive recurrent genes and functional programmes.
 # Source at 41670141faa1902e623bebcb725ec79e33b0b563: internal/transcriptome_proteome/01_run_mrna_models.R
@@ -27,7 +26,6 @@ while(!dir.exists(parent)) {
 }
 if(file.access(parent,3L)!=0L) stop("No writable searchable output parent.")
   if (check_only) return(invisible(TRUE))
-  # 以下保留研究计算正文；不在加载模块或检查配置时执行。
 
 suppressPackageStartupMessages({
   library(data.table)
@@ -107,7 +105,7 @@ run_design <- function(expr, meta, feature, cancer, design_id, spec) {
   }
   y <- expr[, keep, drop = FALSE]
   meta0 <- meta[keep]
-  if (!ncol(y)) stop(cancer, " ", design_id, "无设计样本")
+  if (!ncol(y)) stop(cancer, " ", design_id, "No samples in the design")
 
   n_state <- state_feature_counts(y, meta0)
   n_used <- rowSums(is.finite(y))
@@ -200,18 +198,18 @@ run_cancer <- function(cancer, mrna_list, patient, definition_symbols,
                        tmp_individual_dir, final_individual_dir) {
   patient_cancer <- patient[Cancer == cancer]
   if (is.null(mrna_list[[cancer]]$expression_data)) {
-    stop("缺少mRNA表达矩阵: ", cancer)
+    stop("Missing mRNA expression matrix: ", cancer)
   }
   raw <- as.matrix(mrna_list[[cancer]]$expression_data)
   storage.mode(raw) <- "double"
-  if (any(raw < 0, na.rm = TRUE)) stop("mRNA出现负TPM: ", cancer)
-  if (anyDuplicated(rownames(raw))) stop("mRNA gene symbol重复: ", cancer)
+  if (any(raw < 0, na.rm = TRUE)) stop("Negative mRNA TPM values: ", cancer)
+  if (anyDuplicated(rownames(raw))) stop("Duplicate mRNA gene symbols: ", cancer)
 
   aligned <- align_matrix_to_patient(raw, patient_cancer)
   keep_state <- aligned$meta$C_subtype %chin% state_levels
   aligned$meta <- aligned$meta[keep_state]
   aligned$mat <- aligned$mat[, keep_state, drop = FALSE]
-  if (!ncol(aligned$mat)) stop("无canonical四状态样本: ", cancer)
+  if (!ncol(aligned$mat)) stop("No samples with canonical state labels: ", cancer)
 
   log_expr_all <- log2(aligned$mat + 1)
   keep_gene <- rowMeans(aligned$mat >= 1, na.rm = TRUE) >= 0.20 &
@@ -249,7 +247,7 @@ run_cancer <- function(cancer, mrna_list, patient, definition_symbols,
     compress = "gzip"
   )
   if (!file.exists(tmp_file) || file.info(tmp_file)$size <= 0) {
-    stop("逐癌输出为空: ", tmp_file)
+    stop("Empty cancer-specific output: ", tmp_file)
   }
 
   coverage <- result[, .(
@@ -300,10 +298,10 @@ main <- function() {
   final_dir <- file.path(out_dir, "01_within_cancer_models")
   if (dir.exists(final_dir) &&
       length(list.files(final_dir, all.files = TRUE, no.. = TRUE))) {
-    stop("输出目录已存在且非空，拒绝覆盖: ", final_dir)
+    stop("Output directory already exists and is non-empty: ", final_dir)
   }
   tmp_dir <- paste0(final_dir, ".tmp_", Sys.getpid())
-  if (dir.exists(tmp_dir)) stop("临时目录已存在: ", tmp_dir)
+  if (dir.exists(tmp_dir)) stop("Temporary directory already exists: ", tmp_dir)
   tmp_individual_dir <- file.path(tmp_dir, "individual")
   final_individual_dir <- file.path(final_dir, "individual")
   dir.create(tmp_individual_dir, recursive = TRUE, showWarnings = FALSE)
@@ -313,17 +311,17 @@ main <- function() {
                 mrna=unname(paths["mrna_rdata"]),
                 definition=unname(paths["definition_registry"]),
                 gate=unname(paths["readiness_decision"]))
-  if (any(!file.exists(unlist(paths)))) stop("缺少冻结输入")
+  if (any(!file.exists(unlist(paths)))) stop("Missing required input file")
   gate <- fread(paths$gate)
   if (nrow(gate) != 1L ||
       gate$decision != "PASS_STAGE3_READINESS_AUTHORIZE_FORMAL_ANALYSIS") {
-    stop("Stage 3 readiness未授权")
+    stop("Required upstream readiness check failed")
   }
 
   patient <- fread(paths$patient)
   patient[, Sample := norm_sample(Sample)]
   if (anyDuplicated(patient$Patient_ID) || anyDuplicated(patient$Sample)) {
-    stop("代表患者接口不唯一")
+    stop("Representative patient keys are not unique")
   }
   all_cancers <- sort(unique(patient$Cancer))
   cancers <- if (args$mode == "formal" && identical(args$cancers, "ALL")) {
@@ -332,7 +330,7 @@ main <- function() {
     args$cancers
   }
   if (any(!cancers %in% all_cancers)) {
-    stop("未知癌种: ", paste(setdiff(cancers, all_cancers), collapse = ","))
+    stop("Unknown cancer type: ", paste(setdiff(cancers, all_cancers), collapse = ","))
   }
 
   definition <- fread(paths$definition)
@@ -340,7 +338,7 @@ main <- function() {
   mrna_env <- new.env(parent = emptyenv())
   load(paths$mrna, envir = mrna_env)
   if (!exists("pancancer_data_list", envir = mrna_env, inherits = FALSE)) {
-    stop("mRNA输入缺少pancancer_data_list")
+    stop("mRNA input lacks pancancer_data_list")
   }
   mrna_list <- mrna_env$pancancer_data_list
 
@@ -466,10 +464,10 @@ main <- function() {
     ),
     sep = "\t", quote = TRUE
   )
-  if (!all(qa$Pass)) stop("mRNA五设计逐癌模型机器QA失败")
+  if (!all(qa$Pass)) stop("Cancer-specific mRNA models for the five designs failed validation")
 
   dir.create(dirname(final_dir), recursive = TRUE, showWarnings = FALSE)
-  if (!file.rename(tmp_dir, final_dir)) stop("无法提交mRNA五设计模型目录")
+  if (!file.rename(tmp_dir, final_dir)) stop("Could not save the mRNA models for the five designs")
   log_event("DONE", "mRNA five-design within-cancer models complete", list(
     runtime_sec = round(
       as.numeric(difftime(Sys.time(), start_time, units = "secs")), 1
@@ -522,7 +520,6 @@ while(!dir.exists(parent)) {
 }
 if(file.access(parent,3L)!=0L) stop("No writable searchable output parent.")
   if (check_only) return(invisible(TRUE))
-  # 以下保留研究计算正文；不在加载模块或检查配置时执行。
 
 suppressPackageStartupMessages(library(data.table))
 
@@ -544,7 +541,7 @@ write_tsv <- function(x, path, compress = FALSE) {
 sha256_file <- function(path) {
   value <- system2("sha256sum", path, stdout = TRUE, stderr = TRUE)
   if (!length(value) || !grepl("^[0-9a-fA-F]{64}", value[1])) {
-    stop("无法计算SHA-256: ", path)
+    stop("Could not calculate SHA-256: ", path)
   }
   sub("\\s+.*$", "", value[1])
 }
@@ -554,7 +551,7 @@ read_gmt <- function(path, collection) {
   lines <- lines[nzchar(trimws(lines))]
   parts <- strsplit(lines, "\t", fixed = TRUE)
   if (any(lengths(parts) < 3L)) {
-    stop(collection, " GMT存在少于3列的记录")
+    stop(collection, " GMT contains records with fewer than three columns")
   }
   registry <- rbindlist(lapply(seq_along(parts), function(i) {
     x <- parts[[i]]
@@ -666,10 +663,10 @@ main <- function() {
   model_root <- unname(paths["model_dir"])
   if (dir.exists(final_dir) &&
       length(list.files(final_dir, all.files = TRUE, no.. = TRUE))) {
-    stop("输出目录已存在且非空，拒绝覆盖: ", final_dir)
+    stop("Output directory already exists and is non-empty: ", final_dir)
   }
   tmp_dir <- paste0(final_dir, ".tmp_", Sys.getpid())
-  if (dir.exists(tmp_dir)) stop("临时目录已存在: ", tmp_dir)
+  if (dir.exists(tmp_dir)) stop("Temporary directory already exists: ", tmp_dir)
   dir.create(tmp_dir, recursive = TRUE, showWarnings = FALSE)
 
   paths <- list(
@@ -680,7 +677,7 @@ main <- function() {
       model_root, "mrna_ovr_c1c4_feature_manifest_v0.2_20260729.tsv"
     )
   )
-  if (any(!file.exists(unlist(paths)))) stop("缺少V0.2逐癌模型输出")
+  if (any(!file.exists(unlist(paths)))) stop("Missing cancer-specific model outputs")
   design_registry <- fread(paths$design_registry)
   manifest <- fread(paths$feature_manifest)
   expected_names <- paste0(c("BLCA","BRCA","CESC","COAD","ESCA","GBM","HNSC","KIRC","KIRP","LGG","LIHC","LUAD","LUSC","OV","PCPG","PRAD","READ","SARC","SKCM","STAD","THCA","UCEC"), "_mrna_ovr_c1c4_models_v0.2_20260729.tsv.gz")
@@ -689,7 +686,7 @@ main <- function() {
   manifest[, Output := file.path(model_root,"individual",basename(Output))]
 
   if (!nrow(manifest) || any(!file.exists(manifest$Output))) {
-    stop("V0.2逐癌模型manifest为空或文件缺失")
+    stop("Model manifest is empty or references missing files")
   }
   expected_designs <- c(
     "C1_vs_REST", "C2_vs_REST", "C3_vs_REST", "C4_vs_REST", "C1_vs_C4"
@@ -699,7 +696,7 @@ main <- function() {
   ]
   if (!setequal(candidate_designs, expected_designs) ||
       length(candidate_designs) != 5L) {
-    stop("V0.2方向性设计不是固定五设计")
+    stop("Direction-specific models do not match the five expected designs")
   }
 
   keep_columns <- c(
@@ -714,9 +711,9 @@ main <- function() {
   }), use.names = TRUE)
   model <- model[Design_ID %chin% expected_designs]
   model[, Gene := toupper(trimws(Feature_ID))]
-  if (any(!nzchar(model$Gene))) stop("存在空gene symbol")
+  if (any(!nzchar(model$Gene))) stop("Empty gene symbols")
   if (model[, anyDuplicated(paste(Cancer, Design_ID, Gene, sep = "::"))]) {
-    stop("逐癌结果存在重复Cancer × Design × Gene")
+    stop("Duplicate cancer, design and gene keys in cancer-specific results")
   }
   model[, `:=`(
     Sig_Up = Status == "ESTIMABLE" & is.finite(FDR) & FDR < 0.05 &
@@ -900,7 +897,7 @@ main <- function() {
       "MAIN_IMMUNE_NAMING"
     )
   )
-  if (any(!file.exists(resource_specs$Path))) stop("存在缺失GMT资源")
+  if (any(!file.exists(resource_specs$Path))) stop("Missing GMT resources")
   resource_specs[, `:=`(
     File_Size = file.info(Path)$size,
     Modified_Time = format(file.info(Path)$mtime, "%Y-%m-%d %H:%M:%S"),
@@ -972,7 +969,7 @@ main <- function() {
   }
   ora <- rbindlist(ora_list, use.names = TRUE, fill = TRUE)
   ora_summary <- rbindlist(ora_job_summary)
-  if (!nrow(ora)) stop("所有方向均无ORA输入或结果")
+  if (!nrow(ora)) stop("No ORA inputs or results in either direction")
   significant_ora <- ora[Full_Significant == TRUE]
   write_tsv(
     ora,
@@ -1102,34 +1099,34 @@ main <- function() {
       "mrna_ovr_c1c4_recurrence_ora_machine_qa_v0.2_20260729.tsv"
     )
   )
-  if (!all(qa$Pass)) stop("mRNA五设计复现与ORA机器QA失败")
+  if (!all(qa$Pass)) stop("mRNA recurrence and ORA failed validation")
 
   report <- c(
-    "# Stage 3 mRNA四状态one-vs-rest与C1 vs C4复现结果 V0.2",
+    "# Recurring mRNA differences across states",
     "",
-    "日期：2026-07-29",
+    "Date: 2026-07-29",
     "",
     paste0(
-      "状态：`", if (args$mode == "formal") "FORMAL" else "SMOKE",
-      " / FIVE_DESIGNS_ONLY / MACHINE_QA_PASS / MANUAL_REVIEW_PENDING`"
+      "Run mode: `", if (args$mode == "formal") "FORMAL" else "SMOKE",
+      "`"
     ),
     "",
-    "## 方法边界",
+    "## Analysis",
     "",
     paste0(
-      "仅运行C1/C2/C3/C4 vs REST和C1 vs C4五个设计。所有差异均在",
+      "The analysis covers each of C1, C2, C3 and C4 versus the remaining states, and C1 versus C4. Comparisons were made within ",
       uniqueN(model$Cancer),
-      "个单癌种内部运行并在Cancer × Design内做BH；不含原子边、continuous轴、omnibus、跨癌BH、meta或purity校正。"
+      " cancer types, with BH correction within each cancer and design. This analysis excludes local boundary contrasts, continuous axes, omnibus tests, cross-cancer BH, meta-analysis and purity adjustment."
     ),
     "",
-    "方向性候选要求癌种内FDR<0.05、绝对效应>1.0并在至少30%可评价癌种中同方向显著。双向复现基因保留审计但不进入ORA。",
+    "Directional candidates require within-cancer FDR < 0.05, absolute effect > 1.0 and significant effects in the same direction in at least 30% of evaluable cancers. Results that recur in both directions are reported separately from ORA inputs.",
     "",
-    "## 数量接口",
+    "## Counts",
     "",
     paste(
       apply(summary_table, 1L, function(x) {
         sprintf(
-          "%s %s：共同背景%s个，ORA输入%s个，显著term %s条，初始展示term %s条。",
+          "%s %s: %s background genes, %s ORA input genes, %s significant terms and %s initial display terms.",
           x[["Design_ID"]], x[["Direction"]],
           x[["N_Common_Measurable_Genes"]],
           x[["N_ORA_Input_Genes"]],
@@ -1140,7 +1137,7 @@ main <- function() {
       collapse = "\n\n"
     ),
     "",
-    "## 下一步",
+    "## Candidate review",
     "",
     "Current formal selection uses C1 vs C4 only. Four OVR designs are retained historical support, not formal feature/display selection."
   )
@@ -1154,11 +1151,11 @@ main <- function() {
 
   output_files <- list.files(tmp_dir, recursive = TRUE, full.names = TRUE)
   if (!length(output_files) || any(file.info(output_files)$size <= 0)) {
-    stop("存在缺失或空输出文件")
+    stop("Missing or empty output files")
   }
   dir.create(dirname(final_dir), recursive = TRUE, showWarnings = FALSE)
   if (!file.rename(tmp_dir, final_dir)) {
-    stop("无法提交mRNA五设计复现与ORA目录")
+    stop("Could not save the mRNA recurrence and ORA results")
   }
   log_event("DONE", "mRNA five-design recurrence and ORA complete", list(
     runtime_sec = round(
@@ -1212,7 +1209,6 @@ while(!dir.exists(parent)) {
 }
 if(file.access(parent,3L)!=0L) stop("No writable searchable output parent.")
   if (check_only) return(invisible(TRUE))
-  # 以下保留研究计算正文；不在加载模块或检查配置时执行。
 
 
 options(stringsAsFactors = FALSE, scipen = 999)
@@ -1385,13 +1381,13 @@ prepare_v1_display <- function(ora, genes, membership, upstream_qa) {
     "Design_ID", "Direction", "Gene", "Term_Key", "Collection",
     "FDR", "Full_Significant", "Display_Eligible"
   )
-  if (!all(required_ora %in% names(ora))) stop("ORA输入列不完整")
-  if (!all(required_gene %in% names(genes))) stop("复现基因输入列不完整")
+  if (!all(required_ora %in% names(ora))) stop("ORA input lacks required columns")
+  if (!all(required_gene %in% names(genes))) stop("Recurring gene input lacks required columns")
   if (!all(required_membership %in% names(membership))) {
-    stop("term-gene membership输入列不完整")
+    stop("Term-to-gene membership input lacks required columns")
   }
   if ("Pass" %in% names(upstream_qa) && any(!upstream_qa$Pass)) {
-    stop("上游复现/ORA机器QA存在未通过项")
+    stop("Upstream recurrence or ORA checks failed")
   }
 
   main_terms <- copy(ora[
@@ -1404,10 +1400,10 @@ prepare_v1_display <- function(ora, genes, membership, upstream_qa) {
   ])
   setorder(main_terms, Direction, FDR, -Overlap_N, -Fold_Enrichment, Term_Key)
   if (main_terms[Direction == "UP", .N] != 990L) {
-    stop("C1-high非C7展示候选数量偏离冻结输入: ", main_terms[Direction == "UP", .N])
+    stop("Unexpected number of C1-high non-C7 display candidates: ", main_terms[Direction == "UP", .N])
   }
   if (main_terms[Direction == "DOWN", .N] != 8L) {
-    stop("C4-high非C7展示候选数量偏离冻结输入: ", main_terms[Direction == "DOWN", .N])
+    stop("Unexpected number of C4-high non-C7 display candidates: ", main_terms[Direction == "DOWN", .N])
   }
   selected_terms <- merge(
     term_registry,
@@ -1433,12 +1429,12 @@ prepare_v1_display <- function(ora, genes, membership, upstream_qa) {
   )
   if (nrow(selected_terms) != nrow(term_registry) ||
       any(is.na(selected_terms$Collection))) {
-    stop("人工代表term未全部匹配正式候选")
+    stop("Selected terms do not all match eligible candidates")
   }
   if (any(selected_terms$Collection == "C7") ||
       any(!selected_terms$Full_Significant) ||
       any(!selected_terms$Display_Eligible)) {
-    stop("人工代表term存在非正式主展示记录")
+    stop("Selected terms include entries outside the main display")
   }
   setorder(selected_terms, Cluster_Order, Term_Order)
   selected_terms[, Term_Node_ID := paste("TERM", Cluster_ID, Term_Key, sep = "::")]
@@ -1462,7 +1458,7 @@ prepare_v1_display <- function(ora, genes, membership, upstream_qa) {
     sort = FALSE
   )
   if (any(is.na(selected_membership$Cluster_ID))) {
-    stop("代表term membership映射失败")
+    stop("Could not map genes to the selected terms")
   }
 
   gene_evidence <- copy(genes[Design_ID == "C1_vs_C4" & ORA_Eligible])
@@ -1484,7 +1480,7 @@ prepare_v1_display <- function(ora, genes, membership, upstream_qa) {
     sort = FALSE
   )
   if (any(is.na(gene_candidates$N_Sig))) {
-    stop("代表term成员基因未全部匹配复现证据")
+    stop("Selected term members lack recurrence evidence")
   }
   setorderv(
     gene_candidates,
@@ -1529,7 +1525,7 @@ prepare_v1_display <- function(ora, genes, membership, upstream_qa) {
   c4_connected <- gene_candidates[Direction == "DOWN", .(Direction, Gene)]
   seed_pairs <- unique(rbindlist(list(term_seeds, cluster_seeds, c4_connected)))
   if (nrow(seed_pairs) > 240L) {
-    stop("最小覆盖种子超过240个gene node")
+    stop("Minimum coverage requires more than 240 gene nodes")
   }
 
   target_gene_n <- 220L
@@ -1543,7 +1539,7 @@ prepare_v1_display <- function(ora, genes, membership, upstream_qa) {
     remaining[seq_len(min(fill_n, .N)), .(Direction, Gene)]
   )))
   if (nrow(selected_pairs) < 200L || nrow(selected_pairs) > 240L) {
-    stop("最终展示gene node数量不在200–240: ", nrow(selected_pairs))
+    stop("Expected 200 to 240 displayed gene nodes; found: ", nrow(selected_pairs))
   }
 
   display_genes <- merge(
@@ -1611,7 +1607,7 @@ refine_v2_display <- function(display_v1, directional) {
     State == "C4" & Recurrent & ORA_Eligible & !Connected_To_Representative_Term
   ]
   if (nrow(other_genes) != 10L) {
-    stop("预期10个C4未连接代表term基因，实际为: ", nrow(other_genes))
+    stop("Expected 10 C4 genes unlinked to selected terms; found: ", nrow(other_genes))
   }
 
   new_display <- other_genes[, .(
